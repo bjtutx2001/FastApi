@@ -12,7 +12,6 @@ venv/
 
 
 # 模型权重
-models/
 pretrained_models/
 
 # API Key 和环境变量
