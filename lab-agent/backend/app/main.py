@@ -1,5 +1,21 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
+from starlette.staticfiles import StaticFiles
+
+from app.config import UPLOAD_DIR
 from app.database import Base, engine
+from app.api import api
+from app.common.exceptions import (
+    BusinessException,
+    business_exception_handler,
+    http_exception_handler,
+    validation_exception_handler,
+    global_exception_handler,
+)
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.cors import CORSMiddleware
+
+
 
 # 导入用户模型，触发 ORM 映射及表结构注册
 from app.models.user import User
@@ -15,9 +31,42 @@ from app.models.user import User
 # metadata	提供需要创建的所有表结构;create_all()	根据表结构生成并执行建表操作;engine	提供访问数据库的能力
 Base.metadata.create_all(bind=engine)  # 自动创建数据库表
 
-app = FastAPI()
+# 建的是整个 FastAPI 应用程序的实例对象
+app = FastAPI(
+    title="Lab Agent API",
+    description="智能体项目后端接口",
+    version="1.0.0"
+)
 
+#进行前后端跨域配置
+#跨域配置解释：前后端跨域配置，就是允许浏览器中的前端页面，访问另一个“源”的后端接口。“源”由三部分组成：协议、主机、端口。其中任意一个不同，就属于跨域。
+#这里虽然前后端都在电脑上，但端口不同，所以也是跨域。另外，localhost 和 127.0.0.1 也属于不同主机。
+# 浏览器为了安全，会限制页面读取跨域请求的响应。后端可以通过 CORS 配置告诉浏览器：我允许哪些来源的前端访问我，允许哪些请求方法和请求头。
+origins = [
+	"http://localhost:5173",
+	"http://127.0.0.1:5173"
+]
+app.add_middleware(
+	CORSMiddleware,
+	allow_origins=origins,        # 允许的前端源，不要直接写 ["*"]
+	allow_credentials=True,       # ✅ 关键：允许前端携带 Authorization token
+	allow_methods=["*"],          # 允许所有请求方法 GET POST PUT DELETE OPTIONS
+	allow_headers=["*"]           # 允许所有请求头（包含Authorization）
+)
+app.include_router(api)
 
+#注册自定义异常
+app.add_exception_handler(BusinessException,business_exception_handler)
+app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(
+    StarletteHTTPException,
+    http_exception_handler,
+)
+app.add_exception_handler(Exception, global_exception_handler)  #全局异常
+
+#挂载静态的文件访问目录
+app.mount('/uploads', StaticFiles(directory=UPLOAD_DIR), name='uploads')
 @app.get("/")
 def root():
     return {"message": "Hello FastAPI"}

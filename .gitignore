@@ -23,3 +23,7 @@ logs/
 
 # 数据库文件
 *.db
+
+# 忽略 lab-agent 用户上传的文件
+lab-agent/backend/uploads/*
+!lab-agent/backend/uploads/.gitkeep
