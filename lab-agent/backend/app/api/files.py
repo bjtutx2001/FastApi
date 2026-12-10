@@ -2,16 +2,17 @@ import os
 import uuid
 from time import time
 import shutil
-from fastapi import APIRouter, UploadFile, File
+from fastapi import APIRouter, UploadFile, File, Depends
 from pathlib import Path
 from app.common.exceptions import BusinessException
 from app.common.response import Response
 from app.config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR
+from app.dependencies.auth import get_current_user
 from app.schemas.file import FileResponse
 
 router = APIRouter(prefix="/files",tags=["文件管理接口"])
 
-@router.post("upload")
+@router.post("/upload",dependencies=[Depends(get_current_user)])
 def upload_files(file: UploadFile = File(...)):
     """
     文件上传接口
@@ -31,7 +32,7 @@ def upload_files(file: UploadFile = File(...)):
     if file.size and file.size > MAX_FILE_SIZE:
         raise BusinessException(message=f'文件不能超过{MAX_FILE_SIZE // 1024 // 1024} MB')
     #设置唯一文件名，如果不重命名，后续用户上传重复文件会覆盖原文件
-    disk_name = f'{int(time() * 1000)}_{uuid.uuid4().hex[:8]}.{ext}'
+    disk_name = f'{int(time() * 1000)}_{uuid.uuid4().hex[:8]}{ext}'
     # 文件存储的实际路径
     save_path = UPLOAD_DIR / disk_name
     #流式存储文件
@@ -44,7 +45,7 @@ def upload_files(file: UploadFile = File(...)):
             original_name = original_name,
             disk_name = disk_name,
             size = file.size,
-            url=f'/upload/{disk_name}'
+            url=f'/uploads/{disk_name}'
         )
     )
 

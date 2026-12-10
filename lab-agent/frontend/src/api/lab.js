@@ -8,6 +8,15 @@ export function getLabPageList(params) {
     params
   })
 }
+/*
+* 查询实验室详情
+* */
+export function getLabDetail(lab_id) {
+  return request({
+    url: `/api/lab/${lab_id}`,
+    method: 'get',
+  })
+}
 
 /** 新增实验室 */
 export function createLabApi(data) {

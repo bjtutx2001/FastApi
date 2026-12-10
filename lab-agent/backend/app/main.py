@@ -20,6 +20,9 @@ from starlette.middleware.cors import CORSMiddleware
 # 导入用户模型，触发 ORM 映射及表结构注册
 from app.models.user import User
 from app.models.lab import Lab
+from app.models.equipment import Equipment
+from app.models.reservation import Reservation
+
 # 必须导入User,倒入后会将User类添加到当前模块的命名空间,也就是执行User类的定义,而定义 User 类的过程，又会触发 SQLAlchemy 的自动映射和注册机制。
 # print("导入前：", Base.metadata.tables.keys())
 # print("导入后：", Base.metadata.tables.keys())

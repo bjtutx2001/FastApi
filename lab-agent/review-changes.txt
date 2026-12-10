@@ -1,0 +1,2722 @@
+lab-agent 检查修改记录
+修改前内容取自本轮检查开始时，保留用户此前未提交的修改。
+
+======================================================================
+文件：lab-agent\backend\app\api\equipment.py
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -1,4 +1,4 @@
+-from fastapi import APIRouter, Depends
++from fastapi import APIRouter, Depends, Query
+ from sqlalchemy.orm import Session
+ from app.common.response import Response
+ from app.database import get_db
+@@ -12,8 +12,8 @@
+ # 固定路径/list：路径内容写死，请求时必须匹配这个名称。
+ @router.get("/list", dependencies=[Depends(get_current_user)])
+ def get_equipment_list(
+-        page: int = 1,
+-        page_size: int = 10,
++        page: int = Query(1, ge=1),
++        page_size: int = Query(10, ge=1, le=100),
+         keywords: str | None = None,
+         lab_id: int | None = None,
+         db: Session = Depends(get_db)
+
+完整修改前内容：
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from app.common.response import Response
+from app.database import get_db
+from app.dependencies.auth import get_current_admin, get_current_user
+from app.schemas.equipment import EquipmentCreateRequest, EquipmentUpdateRequest
+from app.services import equipment_service
+
+router = APIRouter(prefix="/equipment", tags=["设备管理接口"])
+
+
+# 固定路径/list：路径内容写死，请求时必须匹配这个名称。
+@router.get("/list", dependencies=[Depends(get_current_user)])
+def get_equipment_list(
+        page: int = 1,
+        page_size: int = 10,
+        keywords: str | None = None,
+        lab_id: int | None = None,
+        db: Session = Depends(get_db)
+):
+    res = equipment_service.get_equipment_page_list(db, page, page_size, keywords,lab_id)
+    return Response.success(data=res)
+
+
+@router.post("", dependencies=[Depends(get_current_admin)])
+def create_equipment(
+        data: EquipmentCreateRequest,
+        db: Session = Depends(get_db)
+):
+    res = equipment_service.create_equipment(db, data)
+    return Response.success(data=res)
+
+
+# 动态路径/{equipment_id}：用 {参数名} 表示可以变化的部分。
+@router.put("/{equipment_id}", dependencies=[Depends(get_current_admin)])
+def update_equipment(
+        data: EquipmentUpdateRequest,
+        equipment_id: int,
+        db: Session = Depends(get_db),
+):
+    res = equipment_service.update_equipment(db, equipment_id, data)
+    return Response.success(data=res)
+
+
+@router.delete("/{equipment_id}", dependencies=[Depends(get_current_admin)])
+def delete_equipment(
+        equipment_id: int,
+        db: Session = Depends(get_db),
+):
+    equipment_service.delete_equipment(db, equipment_id)
+    return Response.success(message='删除成功')
+
+# 同一种请求方法下，固定路径放前面，动态路径放后面。为什么？
+# 假设有两个GET请求 /equipment/list和/equipment/{equipment_id}，如果后者在前，当请求为GET /equipment/list时，会优先匹配/equipment/{equipment_id}，把list识别为动态路径{equipment_id}，
+# 而list不符合路径参数 equipment_id 声明的类型，就会报错，返回 422 参数校验错误
+
+完整修改后内容：
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+from app.common.response import Response
+from app.database import get_db
+from app.dependencies.auth import get_current_admin, get_current_user
+from app.schemas.equipment import EquipmentCreateRequest, EquipmentUpdateRequest
+from app.services import equipment_service
+
+router = APIRouter(prefix="/equipment", tags=["设备管理接口"])
+
+
+# 固定路径/list：路径内容写死，请求时必须匹配这个名称。
+@router.get("/list", dependencies=[Depends(get_current_user)])
+def get_equipment_list(
+        page: int = Query(1, ge=1),
+        page_size: int = Query(10, ge=1, le=100),
+        keywords: str | None = None,
+        lab_id: int | None = None,
+        db: Session = Depends(get_db)
+):
+    res = equipment_service.get_equipment_page_list(db, page, page_size, keywords,lab_id)
+    return Response.success(data=res)
+
+
+@router.post("", dependencies=[Depends(get_current_admin)])
+def create_equipment(
+        data: EquipmentCreateRequest,
+        db: Session = Depends(get_db)
+):
+    res = equipment_service.create_equipment(db, data)
+    return Response.success(data=res)
+
+
+# 动态路径/{equipment_id}：用 {参数名} 表示可以变化的部分。
+@router.put("/{equipment_id}", dependencies=[Depends(get_current_admin)])
+def update_equipment(
+        data: EquipmentUpdateRequest,
+        equipment_id: int,
+        db: Session = Depends(get_db),
+):
+    res = equipment_service.update_equipment(db, equipment_id, data)
+    return Response.success(data=res)
+
+
+@router.delete("/{equipment_id}", dependencies=[Depends(get_current_admin)])
+def delete_equipment(
+        equipment_id: int,
+        db: Session = Depends(get_db),
+):
+    equipment_service.delete_equipment(db, equipment_id)
+    return Response.success(message='删除成功')
+
+# 同一种请求方法下，固定路径放前面，动态路径放后面。为什么？
+# 假设有两个GET请求 /equipment/list和/equipment/{equipment_id}，如果后者在前，当请求为GET /equipment/list时，会优先匹配/equipment/{equipment_id}，把list识别为动态路径{equipment_id}，
+# 而list不符合路径参数 equipment_id 声明的类型，就会报错，返回 422 参数校验错误
+
+======================================================================
+文件：lab-agent\backend\app\api\files.py
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -11,7 +11,7 @@
+ 
+ router = APIRouter(prefix="/files",tags=["文件管理接口"])
+ 
+-@router.post("upload")
++@router.post("/upload")
+ def upload_files(file: UploadFile = File(...)):
+     """
+     文件上传接口
+@@ -31,7 +31,7 @@
+     if file.size and file.size > MAX_FILE_SIZE:
+         raise BusinessException(message=f'文件不能超过{MAX_FILE_SIZE // 1024 // 1024} MB')
+     #设置唯一文件名，如果不重命名，后续用户上传重复文件会覆盖原文件
+-    disk_name = f'{int(time() * 1000)}_{uuid.uuid4().hex[:8]}.{ext}'
++    disk_name = f'{int(time() * 1000)}_{uuid.uuid4().hex[:8]}{ext}'
+     # 文件存储的实际路径
+     save_path = UPLOAD_DIR / disk_name
+     #流式存储文件
+@@ -44,7 +44,7 @@
+             original_name = original_name,
+             disk_name = disk_name,
+             size = file.size,
+-            url=f'/upload/{disk_name}'
++            url=f'/uploads/{disk_name}'
+         )
+     )
+ 
+
+完整修改前内容：
+import os
+import uuid
+from time import time
+import shutil
+from fastapi import APIRouter, UploadFile, File
+from pathlib import Path
+from app.common.exceptions import BusinessException
+from app.common.response import Response
+from app.config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR
+from app.schemas.file import FileResponse
+
+router = APIRouter(prefix="/files",tags=["文件管理接口"])
+
+@router.post("upload")
+def upload_files(file: UploadFile = File(...)):
+    """
+    文件上传接口
+    :param file:
+    :return:
+    """
+    if not file.filename:
+        raise BusinessException(message='文件名不能为空')
+
+    #获取原始文件名
+    original_name = os.path.basename(file.filename)
+    #获取文件后缀
+    ext = Path(original_name).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise BusinessException(message=f'不支持的文件格式：{ext}')
+    #校验文件大小
+    if file.size and file.size > MAX_FILE_SIZE:
+        raise BusinessException(message=f'文件不能超过{MAX_FILE_SIZE // 1024 // 1024} MB')
+    #设置唯一文件名，如果不重命名，后续用户上传重复文件会覆盖原文件
+    disk_name = f'{int(time() * 1000)}_{uuid.uuid4().hex[:8]}.{ext}'
+    # 文件存储的实际路径
+    save_path = UPLOAD_DIR / disk_name
+    #流式存储文件
+    with open(save_path, 'wb') as f:
+        shutil.copyfileobj(file.file, f)
+
+    return Response.success(
+        message='文件上传成功',
+        data=FileResponse(
+            original_name = original_name,
+            disk_name = disk_name,
+            size = file.size,
+            url=f'/upload/{disk_name}'
+        )
+    )
+
+
+完整修改后内容：
+import os
+import uuid
+from time import time
+import shutil
+from fastapi import APIRouter, UploadFile, File
+from pathlib import Path
+from app.common.exceptions import BusinessException
+from app.common.response import Response
+from app.config import ALLOWED_EXTENSIONS, MAX_FILE_SIZE, UPLOAD_DIR
+from app.schemas.file import FileResponse
+
+router = APIRouter(prefix="/files",tags=["文件管理接口"])
+
+@router.post("/upload")
+def upload_files(file: UploadFile = File(...)):
+    """
+    文件上传接口
+    :param file:
+    :return:
+    """
+    if not file.filename:
+        raise BusinessException(message='文件名不能为空')
+
+    #获取原始文件名
+    original_name = os.path.basename(file.filename)
+    #获取文件后缀
+    ext = Path(original_name).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise BusinessException(message=f'不支持的文件格式：{ext}')
+    #校验文件大小
+    if file.size and file.size > MAX_FILE_SIZE:
+        raise BusinessException(message=f'文件不能超过{MAX_FILE_SIZE // 1024 // 1024} MB')
+    #设置唯一文件名，如果不重命名，后续用户上传重复文件会覆盖原文件
+    disk_name = f'{int(time() * 1000)}_{uuid.uuid4().hex[:8]}{ext}'
+    # 文件存储的实际路径
+    save_path = UPLOAD_DIR / disk_name
+    #流式存储文件
+    with open(save_path, 'wb') as f:
+        shutil.copyfileobj(file.file, f)
+
+    return Response.success(
+        message='文件上传成功',
+        data=FileResponse(
+            original_name = original_name,
+            disk_name = disk_name,
+            size = file.size,
+            url=f'/uploads/{disk_name}'
+        )
+    )
+
+
+======================================================================
+文件：lab-agent\backend\app\api\lab.py
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -1,4 +1,4 @@
+-from fastapi import APIRouter, Depends
++from fastapi import APIRouter, Depends, Query
+ from sqlalchemy.orm import Session
+ 
+ from app.common.response import Response
+@@ -13,8 +13,8 @@
+ # 固定路径/list：路径内容写死，请求时必须匹配这个名称。
+ @router.get("/list", dependencies=[Depends(get_current_user)],summary='查询实验室列表')
+ def get_lab_list(
+-        page: int = 1,
+-        page_size: int = 10,
++        page: int = Query(1, ge=1),
++        page_size: int = Query(10, ge=1, le=100),
+         keywords: str | None = None,
+         status: int | None = None,
+         db: Session = Depends(get_db)
+
+完整修改前内容：
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.common.response import Response
+from app.database import get_db
+from app.dependencies.auth import get_current_admin, get_current_user
+from app.schemas.lab import LabResponse, LabCreateRequest, LabUpdateRequest
+from app.services import lab_service
+
+router = APIRouter(prefix="/lab", tags=["实验室管理接口"])
+
+
+# 固定路径/list：路径内容写死，请求时必须匹配这个名称。
+@router.get("/list", dependencies=[Depends(get_current_user)],summary='查询实验室列表')
+def get_lab_list(
+        page: int = 1,
+        page_size: int = 10,
+        keywords: str | None = None,
+        status: int | None = None,
+        db: Session = Depends(get_db)
+):
+    res = lab_service.get_lab_page_list(db, page, page_size, keywords,status)
+    return Response.success(data=res)
+
+@router.get("/{lab_id}", dependencies=[Depends(get_current_user)],summary='根据实验室id查询实验室信息')
+def get_lab_detail(
+        lab_id: int,
+        db: Session = Depends(get_db)
+):
+    res = lab_service.get_lab_detail(db,lab_id)
+    return Response.success(data=res)
+
+@router.post("", dependencies=[Depends(get_current_admin)],summary='管理员创建实验室')
+def create_lab(
+        data: LabCreateRequest,
+        db: Session = Depends(get_db)
+):
+    res = lab_service.create_lab(db, data)
+    return Response.success(data=res)
+
+
+# 动态路径/{lab_id}：用 {参数名} 表示可以变化的部分。
+@router.put("/{lab_id}", dependencies=[Depends(get_current_admin)],summary='管理员更新实验室')
+def update_lab(
+        data: LabUpdateRequest,
+        lab_id: int,
+        db: Session = Depends(get_db),
+):
+    res = lab_service.update_lab(db, lab_id, data)
+    return Response.success(data=res)
+
+
+@router.delete("/{lab_id}", dependencies=[Depends(get_current_admin)],summary='管理员删除实验室')
+def delete_lab(
+        lab_id: int,
+        db: Session = Depends(get_db),
+):
+    lab_service.delete_lab(db, lab_id)
+    return Response.success(message='删除成功')
+
+# 同一种请求方法下，固定路径放前面，动态路径放后面。为什么？
+# 假设有两个GET请求 /lab/list和/lab/{lab_id}，如果后者在前，当请求为GET /lab/list时，会优先匹配/lab/{lab_id}，把list识别为动态路径{lab_id}，
+# 而list不符合路径参数 lab_id 声明的类型，就会报错，返回 422 参数校验错误
+
+完整修改后内容：
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.common.response import Response
+from app.database import get_db
+from app.dependencies.auth import get_current_admin, get_current_user
+from app.schemas.lab import LabResponse, LabCreateRequest, LabUpdateRequest
+from app.services import lab_service
+
+router = APIRouter(prefix="/lab", tags=["实验室管理接口"])
+
+
+# 固定路径/list：路径内容写死，请求时必须匹配这个名称。
+@router.get("/list", dependencies=[Depends(get_current_user)],summary='查询实验室列表')
+def get_lab_list(
+        page: int = Query(1, ge=1),
+        page_size: int = Query(10, ge=1, le=100),
+        keywords: str | None = None,
+        status: int | None = None,
+        db: Session = Depends(get_db)
+):
+    res = lab_service.get_lab_page_list(db, page, page_size, keywords,status)
+    return Response.success(data=res)
+
+@router.get("/{lab_id}", dependencies=[Depends(get_current_user)],summary='根据实验室id查询实验室信息')
+def get_lab_detail(
+        lab_id: int,
+        db: Session = Depends(get_db)
+):
+    res = lab_service.get_lab_detail(db,lab_id)
+    return Response.success(data=res)
+
+@router.post("", dependencies=[Depends(get_current_admin)],summary='管理员创建实验室')
+def create_lab(
+        data: LabCreateRequest,
+        db: Session = Depends(get_db)
+):
+    res = lab_service.create_lab(db, data)
+    return Response.success(data=res)
+
+
+# 动态路径/{lab_id}：用 {参数名} 表示可以变化的部分。
+@router.put("/{lab_id}", dependencies=[Depends(get_current_admin)],summary='管理员更新实验室')
+def update_lab(
+        data: LabUpdateRequest,
+        lab_id: int,
+        db: Session = Depends(get_db),
+):
+    res = lab_service.update_lab(db, lab_id, data)
+    return Response.success(data=res)
+
+
+@router.delete("/{lab_id}", dependencies=[Depends(get_current_admin)],summary='管理员删除实验室')
+def delete_lab(
+        lab_id: int,
+        db: Session = Depends(get_db),
+):
+    lab_service.delete_lab(db, lab_id)
+    return Response.success(message='删除成功')
+
+# 同一种请求方法下，固定路径放前面，动态路径放后面。为什么？
+# 假设有两个GET请求 /lab/list和/lab/{lab_id}，如果后者在前，当请求为GET /lab/list时，会优先匹配/lab/{lab_id}，把list识别为动态路径{lab_id}，
+# 而list不符合路径参数 lab_id 声明的类型，就会报错，返回 422 参数校验错误
+
+======================================================================
+文件：lab-agent\backend\app\api\user.py
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -1,4 +1,4 @@
+-from fastapi import APIRouter, Depends
++from fastapi import APIRouter, Depends, Query
+ from sqlalchemy.orm import Session
+ from app.common.response import Response
+ from app.database import get_db
+@@ -48,8 +48,8 @@
+ 
+ @router.get("/list", dependencies=[Depends(get_current_admin)])
+ def get_user_list(
+-        page: int = 1,
+-        page_size: int = 10,
++        page: int = Query(1, ge=1),
++        page_size: int = Query(10, ge=1, le=100),
+         keywords: str | None = None,
+         db: Session = Depends(get_db),
+ ):
+@@ -71,13 +71,13 @@
+                 user_id: int,
+                 db: Session = Depends(get_db)
+                 ):
+-    res = user_service.update_user(db, user_id, data),
++    res = user_service.update_user(db, user_id, data)
+     return Response.success(data=res)
+ 
+ @router.delete("/{user_id}")
+ def delete_user(
+         user_id: int,
+-        current_user: User = Depends(get_current_user),
++        current_user: User = Depends(get_current_admin),
+         db: Session = Depends(get_db)
+ ):
+     user_service.delete_user(db, user_id, current_user)
+
+完整修改前内容：
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from app.common.response import Response
+from app.database import get_db
+from app.dependencies.auth import get_current_user
+from app.models.user import User
+from app.dependencies.auth import get_current_admin
+from app.schemas.user import UserResponse, UserUpdateRequest, PasswordUpdateRequest, UserCreateRequest
+from app.services import user_service
+
+# 路由前缀只是路径拼接工具，不代表它本身就是一个已经注册的路由。比如用户如果访问/api，但是没有对应的路由接口，就会返回404notfound
+router = APIRouter(prefix='/user', tags=['用户信息接口'])
+
+
+@router.get('/me')
+def get_user_info(current_user: User = Depends(get_current_user)):
+    """
+    获取当前登录用户的信息
+    :param current_user:
+    :return:
+    """
+    return Response.success(data=user_service.get_user_info(current_user))
+
+
+@router.put("/me")  # PUT 请求通常用于完整更新某个指定资源
+def update_user_info(
+        data: UserUpdateRequest,
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+):
+    """更新当前用户信息"""
+    res = user_service.update_user_info(db, current_user, data)
+    return Response.success(data=res)
+
+
+@router.put("/password")
+def update_password(
+        data: PasswordUpdateRequest,
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+):
+    """修改当前用户密码"""
+    user_service.update_password(db, current_user, data)
+    return Response.success(message="密码修改成功")
+
+    # 给这个接口声明依赖，处理请求时先执行 get_current_admin。依赖函数正常返回，没有抛出异常，就算通过。
+
+
+@router.get("/list", dependencies=[Depends(get_current_admin)])
+def get_user_list(
+        page: int = 1,
+        page_size: int = 10,
+        keywords: str | None = None,
+        db: Session = Depends(get_db),
+):
+    res = user_service.get_user_page_list(db, page, page_size, keywords)
+    return Response.success(data=res)
+
+
+@router.post("", dependencies=[Depends(get_current_admin)])
+def create_user(data: UserCreateRequest,
+                db: Session = Depends(get_db)
+                ):
+    res = user_service.create_user(db, data)
+    return Response.success(data=res)
+
+
+# {user_id} 表示路径参数，这部分路径的值会被提取出来，传给函数中的同名参数。
+@router.put("/{user_id}", dependencies=[Depends(get_current_admin)])
+def update_user(data: UserUpdateRequest,
+                user_id: int,
+                db: Session = Depends(get_db)
+                ):
+    res = user_service.update_user(db, user_id, data),
+    return Response.success(data=res)
+
+@router.delete("/{user_id}")
+def delete_user(
+        user_id: int,
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db)
+):
+    user_service.delete_user(db, user_id, current_user)
+    return Response.success(message='删除成功')
+
+完整修改后内容：
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+from app.common.response import Response
+from app.database import get_db
+from app.dependencies.auth import get_current_user
+from app.models.user import User
+from app.dependencies.auth import get_current_admin
+from app.schemas.user import UserResponse, UserUpdateRequest, PasswordUpdateRequest, UserCreateRequest
+from app.services import user_service
+
+# 路由前缀只是路径拼接工具，不代表它本身就是一个已经注册的路由。比如用户如果访问/api，但是没有对应的路由接口，就会返回404notfound
+router = APIRouter(prefix='/user', tags=['用户信息接口'])
+
+
+@router.get('/me')
+def get_user_info(current_user: User = Depends(get_current_user)):
+    """
+    获取当前登录用户的信息
+    :param current_user:
+    :return:
+    """
+    return Response.success(data=user_service.get_user_info(current_user))
+
+
+@router.put("/me")  # PUT 请求通常用于完整更新某个指定资源
+def update_user_info(
+        data: UserUpdateRequest,
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+):
+    """更新当前用户信息"""
+    res = user_service.update_user_info(db, current_user, data)
+    return Response.success(data=res)
+
+
+@router.put("/password")
+def update_password(
+        data: PasswordUpdateRequest,
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+):
+    """修改当前用户密码"""
+    user_service.update_password(db, current_user, data)
+    return Response.success(message="密码修改成功")
+
+    # 给这个接口声明依赖，处理请求时先执行 get_current_admin。依赖函数正常返回，没有抛出异常，就算通过。
+
+
+@router.get("/list", dependencies=[Depends(get_current_admin)])
+def get_user_list(
+        page: int = Query(1, ge=1),
+        page_size: int = Query(10, ge=1, le=100),
+        keywords: str | None = None,
+        db: Session = Depends(get_db),
+):
+    res = user_service.get_user_page_list(db, page, page_size, keywords)
+    return Response.success(data=res)
+
+
+@router.post("", dependencies=[Depends(get_current_admin)])
+def create_user(data: UserCreateRequest,
+                db: Session = Depends(get_db)
+                ):
+    res = user_service.create_user(db, data)
+    return Response.success(data=res)
+
+
+# {user_id} 表示路径参数，这部分路径的值会被提取出来，传给函数中的同名参数。
+@router.put("/{user_id}", dependencies=[Depends(get_current_admin)])
+def update_user(data: UserUpdateRequest,
+                user_id: int,
+                db: Session = Depends(get_db)
+                ):
+    res = user_service.update_user(db, user_id, data)
+    return Response.success(data=res)
+
+@router.delete("/{user_id}")
+def delete_user(
+        user_id: int,
+        current_user: User = Depends(get_current_admin),
+        db: Session = Depends(get_db)
+):
+    user_service.delete_user(db, user_id, current_user)
+    return Response.success(message='删除成功')
+
+======================================================================
+文件：lab-agent\backend\app\services\equipment_service.py
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -1,7 +1,5 @@
+-from unittest import result
+-
+ from sqlalchemy import or_
+-from sqlalchemy.orm import Session
++from sqlalchemy.orm import Session, joinedload
+ from app.common.exceptions import BusinessException
+ from app.models.equipment import Equipment
+ from app.models.lab import Lab
+@@ -13,8 +11,8 @@
+ def get_equipment_page_list(db: Session, page: int, page_size: int, keywords: str | None = None,lab_id: int |None = None):
+     """按关键词筛选实验室，分页返回实验室列表，同时返回符合条件的总实验室格式。"""
+     # 返回的是query查询对象
+-    query = db.query(Equipment)
+-    if lab_id :
++    query = db.query(Equipment).options(joinedload(Equipment.lab))
++    if lab_id is not None:
+         query = query.filter(Equipment.lab_id == lab_id)
+     if keywords:
+     # select * from Equipment where Equipmentname like '%物理实验室%'
+@@ -31,7 +29,7 @@
+     result = []
+     for item in items:
+         data = EquipmentResponse.model_validate(item)
+-        data.lab_name = item.lab.lab_name if item.lab.lab_name else None
++        data.lab_name = item.lab.lab_name if item.lab else None
+         result.append(data)
+     return PageResponse(
+         #这里表格里没有lab_name字段，但是设备响应里有labneme(没有默认值)字段，会报错
+@@ -41,7 +39,12 @@
+ 
+ def create_equipment(db: Session, data: EquipmentCreateRequest):
+     """管理员新增实验室设备"""
+-    exist = db.query(Equipment).filter(Equipment.name == data.name).first()
++    lab = db.query(Lab).filter(Lab.id == data.lab_id).first()
++    if not lab:
++        raise BusinessException(message="实验室不存在")
++    exist = db.query(Equipment).filter(
++        Equipment.lab_id == data.lab_id, Equipment.name == data.name
++    ).first()
+     if exist:
+         raise BusinessException(message="设备已存在")
+ 
+@@ -72,14 +75,14 @@
+ 
+     payload = data.model_dump(exclude_none=True)
+     lab_id = payload.get("lab_id",equipment.lab_id)
+-    name = payload.get("neme",equipment.name)
++    name = payload.get("name",equipment.name)
+     lab = db.query(Lab).filter(lab_id == Lab.id ).first()
+     if not lab:
+         raise BusinessException(message='实验室不存在')
+     exist = (
+         db.query(Equipment)
+         .filter(
+-            Equipment.lab == lab_id,
++            Equipment.lab_id == lab_id,
+             Equipment.name == name,
+             Equipment.id != equipment_id
+         ).first()
+@@ -99,6 +102,6 @@
+     """管理员删除实验室设备"""
+     equipment = db.query(Equipment).filter(Equipment.id == Equipment_id).first()
+     if not equipment:
+-        raise BusinessException(message="实验室不存在")
++        raise BusinessException(message="设备不存在")
+     db.delete(equipment)
+     db.commit()
+
+完整修改前内容：
+from unittest import result
+
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+from app.common.exceptions import BusinessException
+from app.models.equipment import Equipment
+from app.models.lab import Lab
+from app.schemas.equipment import EquipmentCreateRequest,EquipmentResponse,EquipmentUpdateRequest
+from app.schemas.user import PageResponse
+
+
+
+def get_equipment_page_list(db: Session, page: int, page_size: int, keywords: str | None = None,lab_id: int |None = None):
+    """按关键词筛选实验室，分页返回实验室列表，同时返回符合条件的总实验室格式。"""
+    # 返回的是query查询对象
+    query = db.query(Equipment)
+    if lab_id :
+        query = query.filter(Equipment.lab_id == lab_id)
+    if keywords:
+    # select * from Equipment where Equipmentname like '%物理实验室%'
+        query = query.filter(
+            Equipment.name.ilike(f"%{keywords}%")
+        )
+    total = query.count()
+    items = (
+        query.order_by(Equipment.id.desc())
+        .offset((page - 1) * page_size)     #offset(...)：跳过前面各页的数据。
+        .limit(page_size)                   #limit(page_size)：最多取一页。
+        .all()                              #.all()：执行查询，得到 Equipment 对象列表。
+    )
+    result = []
+    for item in items:
+        data = EquipmentResponse.model_validate(item)
+        data.lab_name = item.lab.lab_name if item.lab.lab_name else None
+        result.append(data)
+    return PageResponse(
+        #这里表格里没有lab_name字段，但是设备响应里有labneme(没有默认值)字段，会报错
+        list=result, total=total
+    )
+
+
+def create_equipment(db: Session, data: EquipmentCreateRequest):
+    """管理员新增实验室设备"""
+    exist = db.query(Equipment).filter(Equipment.name == data.name).first()
+    if exist:
+        raise BusinessException(message="设备已存在")
+
+    # equipment = Equipment(
+    #     equipment_name = data.equipment_name,
+    #     location=data.location,
+    #     capacity=data.capacity,
+    #     open_time=data.open_time,
+    #     close_time=data.close_time,
+    #     description=data.description,
+    #     img=data.img,
+    #     status=data.status,
+    # )
+    data_dict = data.model_dump()
+    equipment=Equipment(**data_dict)
+    db.add(equipment)
+    db.commit()
+    db.refresh(equipment)
+    res = EquipmentResponse.model_validate(equipment)
+    res.lab_name = equipment.lab.lab_name if equipment.lab else None
+    return res
+                                    #需要改的设备         #需要改的信息
+def update_equipment(db: Session, equipment_id: int, data: EquipmentUpdateRequest):
+    """管理员更新实验室设备"""
+    equipment = db.query(Equipment).filter(Equipment.id == equipment_id).first()
+    if not equipment:
+        raise BusinessException(message="设备不存在")
+
+    payload = data.model_dump(exclude_none=True)
+    lab_id = payload.get("lab_id",equipment.lab_id)
+    name = payload.get("neme",equipment.name)
+    lab = db.query(Lab).filter(lab_id == Lab.id ).first()
+    if not lab:
+        raise BusinessException(message='实验室不存在')
+    exist = (
+        db.query(Equipment)
+        .filter(
+            Equipment.lab == lab_id,
+            Equipment.name == name,
+            Equipment.id != equipment_id
+        ).first()
+    )
+    if exist:
+        raise BusinessException(message='同一个实验室不能有两个同名设备')
+
+    for filed, value in payload.items():
+        setattr(equipment, filed, value)
+    db.commit()
+    db.refresh(equipment)
+    res = EquipmentResponse.model_validate(equipment)
+    res.lab_name = equipment.lab.lab_name if equipment.lab else None
+    return res
+
+def delete_equipment(db: Session, Equipment_id: int):
+    """管理员删除实验室设备"""
+    equipment = db.query(Equipment).filter(Equipment.id == Equipment_id).first()
+    if not equipment:
+        raise BusinessException(message="实验室不存在")
+    db.delete(equipment)
+    db.commit()
+
+完整修改后内容：
+from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload
+from app.common.exceptions import BusinessException
+from app.models.equipment import Equipment
+from app.models.lab import Lab
+from app.schemas.equipment import EquipmentCreateRequest,EquipmentResponse,EquipmentUpdateRequest
+from app.schemas.user import PageResponse
+
+
+
+def get_equipment_page_list(db: Session, page: int, page_size: int, keywords: str | None = None,lab_id: int |None = None):
+    """按关键词筛选实验室，分页返回实验室列表，同时返回符合条件的总实验室格式。"""
+    # 返回的是query查询对象
+    query = db.query(Equipment).options(joinedload(Equipment.lab))
+    if lab_id is not None:
+        query = query.filter(Equipment.lab_id == lab_id)
+    if keywords:
+    # select * from Equipment where Equipmentname like '%物理实验室%'
+        query = query.filter(
+            Equipment.name.ilike(f"%{keywords}%")
+        )
+    total = query.count()
+    items = (
+        query.order_by(Equipment.id.desc())
+        .offset((page - 1) * page_size)     #offset(...)：跳过前面各页的数据。
+        .limit(page_size)                   #limit(page_size)：最多取一页。
+        .all()                              #.all()：执行查询，得到 Equipment 对象列表。
+    )
+    result = []
+    for item in items:
+        data = EquipmentResponse.model_validate(item)
+        data.lab_name = item.lab.lab_name if item.lab else None
+        result.append(data)
+    return PageResponse(
+        #这里表格里没有lab_name字段，但是设备响应里有labneme(没有默认值)字段，会报错
+        list=result, total=total
+    )
+
+
+def create_equipment(db: Session, data: EquipmentCreateRequest):
+    """管理员新增实验室设备"""
+    lab = db.query(Lab).filter(Lab.id == data.lab_id).first()
+    if not lab:
+        raise BusinessException(message="实验室不存在")
+    exist = db.query(Equipment).filter(
+        Equipment.lab_id == data.lab_id, Equipment.name == data.name
+    ).first()
+    if exist:
+        raise BusinessException(message="设备已存在")
+
+    # equipment = Equipment(
+    #     equipment_name = data.equipment_name,
+    #     location=data.location,
+    #     capacity=data.capacity,
+    #     open_time=data.open_time,
+    #     close_time=data.close_time,
+    #     description=data.description,
+    #     img=data.img,
+    #     status=data.status,
+    # )
+    data_dict = data.model_dump()
+    equipment=Equipment(**data_dict)
+    db.add(equipment)
+    db.commit()
+    db.refresh(equipment)
+    res = EquipmentResponse.model_validate(equipment)
+    res.lab_name = equipment.lab.lab_name if equipment.lab else None
+    return res
+                                    #需要改的设备         #需要改的信息
+def update_equipment(db: Session, equipment_id: int, data: EquipmentUpdateRequest):
+    """管理员更新实验室设备"""
+    equipment = db.query(Equipment).filter(Equipment.id == equipment_id).first()
+    if not equipment:
+        raise BusinessException(message="设备不存在")
+
+    payload = data.model_dump(exclude_none=True)
+    lab_id = payload.get("lab_id",equipment.lab_id)
+    name = payload.get("name",equipment.name)
+    lab = db.query(Lab).filter(lab_id == Lab.id ).first()
+    if not lab:
+        raise BusinessException(message='实验室不存在')
+    exist = (
+        db.query(Equipment)
+        .filter(
+            Equipment.lab_id == lab_id,
+            Equipment.name == name,
+            Equipment.id != equipment_id
+        ).first()
+    )
+    if exist:
+        raise BusinessException(message='同一个实验室不能有两个同名设备')
+
+    for filed, value in payload.items():
+        setattr(equipment, filed, value)
+    db.commit()
+    db.refresh(equipment)
+    res = EquipmentResponse.model_validate(equipment)
+    res.lab_name = equipment.lab.lab_name if equipment.lab else None
+    return res
+
+def delete_equipment(db: Session, Equipment_id: int):
+    """管理员删除实验室设备"""
+    equipment = db.query(Equipment).filter(Equipment.id == Equipment_id).first()
+    if not equipment:
+        raise BusinessException(message="设备不存在")
+    db.delete(equipment)
+    db.commit()
+
+======================================================================
+文件：lab-agent\backend\app\services\lab_service.py
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -2,6 +2,7 @@
+ from sqlalchemy.orm import Session
+ from app.common.exceptions import BusinessException
+ from app.models.lab import Lab
++from app.models.equipment import Equipment
+ from app.schemas.lab import LabCreateRequest,LabResponse,LabUpdateRequest
+ from app.schemas.user import PageResponse
+ 
+@@ -16,7 +17,7 @@
+         query = query.filter(
+             or_(Lab.lab_name.ilike(f"%{keywords}%"), Lab.location.ilike(f"%{keywords}%"))
+         )
+-    if status:
++    if status is not None:
+         query = query.filter(Lab.status == status)
+     total = query.count()
+     items = (
+@@ -87,5 +88,7 @@
+     lab = db.query(Lab).filter(Lab.id == Lab_id).first()
+     if not lab:
+         raise BusinessException(message="实验室不存在")
++    if db.query(Equipment.id).filter(Equipment.lab_id == lab.id).first():
++        raise BusinessException(message="实验室下仍有设备，请先删除或转移设备")
+     db.delete(lab)
+     db.commit()
+
+完整修改前内容：
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+from app.common.exceptions import BusinessException
+from app.models.lab import Lab
+from app.schemas.lab import LabCreateRequest,LabResponse,LabUpdateRequest
+from app.schemas.user import PageResponse
+
+
+
+def get_lab_page_list(db: Session, page: int, page_size: int, keywords: str | None = None,status: int | None = None):
+    """按关键词筛选实验室，分页返回实验室列表，同时返回符合条件的总实验室格式。"""
+    # 返回的是query查询对象
+    query = db.query(Lab)
+    if keywords:
+    # select * from Lab where Labname like '%物理实验室%'
+        query = query.filter(
+            or_(Lab.lab_name.ilike(f"%{keywords}%"), Lab.location.ilike(f"%{keywords}%"))
+        )
+    if status:
+        query = query.filter(Lab.status == status)
+    total = query.count()
+    items = (
+        query.order_by(Lab.id.desc())
+        .offset((page - 1) * page_size)     #offset(...)：跳过前面各页的数据。
+        .limit(page_size)                   #limit(page_size)：最多取一页。
+        .all()                              #.all()：执行查询，得到 Lab 对象列表。
+    )
+    return PageResponse(
+        list=[LabResponse.model_validate(item) for item in items], total=total
+    )
+
+def get_lab_detail(db: Session, lab_id: int):
+    lab = db.query(Lab).filter(Lab.id == lab_id).first()
+    if not lab:
+        raise BusinessException('实验室不存在')
+    return LabResponse.model_validate(lab)
+
+
+
+def create_lab(db: Session, data: LabCreateRequest):
+    """管理员新增实验室"""
+    exist = db.query(Lab).filter(Lab.lab_name == data.lab_name).first()
+    if exist:
+        raise BusinessException(message="实验室已存在")
+
+    # lab = Lab(
+    #     lab_name = data.lab_name,
+    #     location=data.location,
+    #     capacity=data.capacity,
+    #     open_time=data.open_time,
+    #     close_time=data.close_time,
+    #     description=data.description,
+    #     img=data.img,
+    #     status=data.status,
+    # )
+    data_dict = data.model_dump()
+    lab=Lab(**data_dict)
+    db.add(lab)
+    db.commit()
+    db.refresh(lab)
+    return LabResponse.model_validate(lab)
+
+def update_lab(db: Session, lab_id: int, data: LabUpdateRequest):
+    """管理员更新实验室"""
+    lab = db.query(Lab).filter(Lab.id == lab_id).first()
+    if not lab:
+        raise BusinessException(message="实验室不存在")
+
+    payload = data.model_dump(exclude_none=True)
+    if "lab_name" in payload:
+        exists = (
+            db.query(Lab)
+            .filter(Lab.lab_name == payload["lab_name"], Lab.id != lab_id)
+            .first()
+        )
+        if exists:
+            raise BusinessException(message='实验室名称已存在')
+
+    for filed, value in payload.items():
+        setattr(lab, filed, value)
+    db.commit()
+    db.refresh(lab)
+    return LabResponse.model_validate(lab)
+
+def delete_lab(db: Session, Lab_id: int):
+    """管理员删除实验室"""
+    lab = db.query(Lab).filter(Lab.id == Lab_id).first()
+    if not lab:
+        raise BusinessException(message="实验室不存在")
+    db.delete(lab)
+    db.commit()
+
+完整修改后内容：
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+from app.common.exceptions import BusinessException
+from app.models.lab import Lab
+from app.models.equipment import Equipment
+from app.schemas.lab import LabCreateRequest,LabResponse,LabUpdateRequest
+from app.schemas.user import PageResponse
+
+
+
+def get_lab_page_list(db: Session, page: int, page_size: int, keywords: str | None = None,status: int | None = None):
+    """按关键词筛选实验室，分页返回实验室列表，同时返回符合条件的总实验室格式。"""
+    # 返回的是query查询对象
+    query = db.query(Lab)
+    if keywords:
+    # select * from Lab where Labname like '%物理实验室%'
+        query = query.filter(
+            or_(Lab.lab_name.ilike(f"%{keywords}%"), Lab.location.ilike(f"%{keywords}%"))
+        )
+    if status is not None:
+        query = query.filter(Lab.status == status)
+    total = query.count()
+    items = (
+        query.order_by(Lab.id.desc())
+        .offset((page - 1) * page_size)     #offset(...)：跳过前面各页的数据。
+        .limit(page_size)                   #limit(page_size)：最多取一页。
+        .all()                              #.all()：执行查询，得到 Lab 对象列表。
+    )
+    return PageResponse(
+        list=[LabResponse.model_validate(item) for item in items], total=total
+    )
+
+def get_lab_detail(db: Session, lab_id: int):
+    lab = db.query(Lab).filter(Lab.id == lab_id).first()
+    if not lab:
+        raise BusinessException('实验室不存在')
+    return LabResponse.model_validate(lab)
+
+
+
+def create_lab(db: Session, data: LabCreateRequest):
+    """管理员新增实验室"""
+    exist = db.query(Lab).filter(Lab.lab_name == data.lab_name).first()
+    if exist:
+        raise BusinessException(message="实验室已存在")
+
+    # lab = Lab(
+    #     lab_name = data.lab_name,
+    #     location=data.location,
+    #     capacity=data.capacity,
+    #     open_time=data.open_time,
+    #     close_time=data.close_time,
+    #     description=data.description,
+    #     img=data.img,
+    #     status=data.status,
+    # )
+    data_dict = data.model_dump()
+    lab=Lab(**data_dict)
+    db.add(lab)
+    db.commit()
+    db.refresh(lab)
+    return LabResponse.model_validate(lab)
+
+def update_lab(db: Session, lab_id: int, data: LabUpdateRequest):
+    """管理员更新实验室"""
+    lab = db.query(Lab).filter(Lab.id == lab_id).first()
+    if not lab:
+        raise BusinessException(message="实验室不存在")
+
+    payload = data.model_dump(exclude_none=True)
+    if "lab_name" in payload:
+        exists = (
+            db.query(Lab)
+            .filter(Lab.lab_name == payload["lab_name"], Lab.id != lab_id)
+            .first()
+        )
+        if exists:
+            raise BusinessException(message='实验室名称已存在')
+
+    for filed, value in payload.items():
+        setattr(lab, filed, value)
+    db.commit()
+    db.refresh(lab)
+    return LabResponse.model_validate(lab)
+
+def delete_lab(db: Session, Lab_id: int):
+    """管理员删除实验室"""
+    lab = db.query(Lab).filter(Lab.id == Lab_id).first()
+    if not lab:
+        raise BusinessException(message="实验室不存在")
+    if db.query(Equipment.id).filter(Equipment.lab_id == lab.id).first():
+        raise BusinessException(message="实验室下仍有设备，请先删除或转移设备")
+    db.delete(lab)
+    db.commit()
+
+======================================================================
+文件：lab-agent\frontend\src\views\Equipment.vue
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -23,7 +23,7 @@
+           @change="handleSearch"
+           @clear="handleSearch"
+         >
+-          <el-option v-for="item in labOptions" :key="item.id" :value="item.id" :label="item.name">
++          <el-option v-for="item in labOptions" :key="item.id" :value="item.id" :label="item.lab_name">
+           </el-option>
+         </el-select>
+         <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+@@ -70,7 +70,7 @@
+       <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+         <el-pagination
+           v-model:current-page="params.page"
+-          v-model:page-size="params.pageSize"
++          v-model:page-size="params.page_size"
+           :total="total"
+           background
+           layout="total, prev, pager, next"
+@@ -93,7 +93,7 @@
+             <el-option
+               v-for="item in labOptions"
+               :key="item.id"
+-              :label="item.name"
++              :label="item.lab_name"
+               :value="item.id"
+             />
+           </el-select>
+@@ -245,7 +245,7 @@
+ const load = async () => {
+   loading.value = true
+   try {
+-    const res = await getEquipmentPageList(params)
++    const res = await getEquipmentPageList({ ...params, lab_id: params.lab_id || undefined })
+     if (res.code === 200) {
+       tableData.value = res.data?.list
+       total.value = res.data?.total
+
+完整修改前内容：
+<template>
+  <div>
+    <el-card>
+      <template #header>
+        <div style="font-size: 16px; font-weight: bold">
+          <span>实验室设备管理</span>
+        </div>
+      </template>
+      <div style="margin-bottom: 10px">
+        <el-input
+          placeholder="请输入名称查询"
+          v-model="params.keywords"
+          style="width: 240px; margin-right: 8px"
+          clearable
+          @keyup.enter="handleSearch"
+          @clear="handleSearch"
+        ></el-input>
+        <el-select
+          placeholder="请选择实验室"
+          v-model="params.lab_id"
+          style="width: 200px; margin-right: 8px"
+          clearable
+          @change="handleSearch"
+          @clear="handleSearch"
+        >
+          <el-option v-for="item in labOptions" :key="item.id" :value="item.id" :label="item.name">
+          </el-option>
+        </el-select>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+        <el-button type="success" :icon="Plus" @click="handleCreate">新增</el-button>
+      </div>
+
+      <el-table
+        :header-cell-style="{ backgroundColor: '#f5f7fa', color: '#333' }"
+        :data="tableData"
+        style="width: 100%"
+        v-loading="loading"
+      >
+        <el-table-column prop="lab_name" label="所属实验室" />
+        <el-table-column prop="name" label="设备名称" />
+        <el-table-column prop="img" label="图片" width="90">
+          <template #default="{ row }">
+            <div style="min-height: 50px">
+              <img
+                v-if="row.img"
+                style="display: block; width: 50px; height: 50px; border-radius: 6px"
+                :src="row.img"
+                alt=""
+              />
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="spec" label="型号规格" />
+        <el-table-column prop="quantity" label="数量" width="80" />
+        <el-table-column prop="status" label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'danger'">
+              {{ row.status === 1 ? '正常' : '维修' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="160">
+          <template #default="{ row }">
+            <el-button type="primary" text bg @click="handleEdit(row)">编辑</el-button>
+            <el-button type="danger" text bg @click="handleDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+        <el-pagination
+          v-model:current-page="params.page"
+          v-model:page-size="params.pageSize"
+          :total="total"
+          background
+          layout="total, prev, pager, next"
+          @current-change="load"
+        />
+      </div>
+    </el-card>
+
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑' : '新增'" width="450">
+      <el-form
+        ref="formRef"
+        :rules="rules"
+        :model="form"
+        label-width="100px"
+        style="width: 100%; padding-right: 30px; padding-top: 16px"
+        v-loading="loading"
+      >
+        <el-form-item label="所属实验室" prop="lab_id">
+          <el-select v-model="form.lab_id" placeholder="请选择实验室" style="width: 100%">
+            <el-option
+              v-for="item in labOptions"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="设备名称" prop="name">
+          <el-input v-model="form.name" placeholder="请输入设备名称" />
+        </el-form-item>
+        <el-form-item label="说明">
+          <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入说明" />
+        </el-form-item>
+        <el-form-item label="图片">
+          <el-upload
+            class="avatar-uploader"
+            :http-request="handleFileUpload"
+            :show-file-list="false"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            :before-upload="beforeAvatarUpload"
+          >
+            <img v-if="form.img" :src="form.img" class="avatar" />
+            <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="型号规格">
+          <el-input v-model="form.spec" placeholder="例如 RTX4090 24G" />
+        </el-form-item>
+        <el-form-item label="数量" prop="quantity">
+          <el-input-number v-model="form.quantity" :min="1" :max="999" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-radio-group v-model="form.status">
+            <el-radio :value="1">正常</el-radio>
+            <el-radio :value="0">维修</el-radio>
+          </el-radio-group>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="formLoading" @click="handleSave">确定</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { Search, Plus } from '@element-plus/icons-vue'
+import {
+  createEquipmentApi,
+  deleteEquipmentApi,
+  getEquipmentPageList,
+  updateEquipmentApi
+} from '@/api/equipment'
+import { getLabPageList } from '@/api/lab'
+import { uploadFileApi } from '@/api/file'
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+const params = reactive({
+  page: 1,
+  page_size: 10,
+  keywords: '',
+  lab_id: null
+})
+const loading = ref(false)
+const tableData = ref([])
+const labOptions = ref([])
+const total = ref(0)
+const dialogVisible = ref(false)
+const formRef = ref()
+const form = reactive({
+  id: null,
+  lab_id: null,
+  name: '',
+  description: '',
+  img: '',
+  spec: '',
+  quantity: 1,
+  status: 1
+})
+const formLoading = ref(false)
+
+const rules = {
+  lab_id: [{ required: true, message: '请选择实验室', trigger: 'change' }],
+  name: [{ required: true, message: '请输入设备名称', trigger: 'blur' }],
+  quantity: [{ required: true, message: '请输入数量', trigger: 'blur' }]
+}
+
+const resetForm = () => {
+  Object.assign(form, {
+    id: null,
+    lab_id: null,
+    name: '',
+    description: '',
+    img: '',
+    spec: '',
+    quantity: 1,
+    status: 1
+  })
+}
+
+const handleCreate = () => {
+  resetForm()
+  dialogVisible.value = true
+}
+
+const handleEdit = (row) => {
+  resetForm()
+  Object.assign(form, {
+    id: row.id,
+    lab_id: row.lab_id,
+    name: row.name,
+    description: row.description,
+    img: row.img,
+    spec: row.spec,
+    quantity: row.quantity,
+    status: row.status
+  })
+  dialogVisible.value = true
+}
+
+const handleDelete = (row) => {
+  ElMessageBox.confirm(`确认删除实验室设备 [${row.name}] ？`, '确认删除', { type: 'warning' }).then(
+    async () => {
+      const res = await deleteEquipmentApi(row.id)
+      if (res.code === 200) {
+        ElMessage.success('删除成功')
+        load()
+      }
+    }
+  )
+}
+
+// 保存
+const handleSave = async () => {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+  formLoading.value = true
+  try {
+    const res = form.id ? await updateEquipmentApi(form.id, form) : await createEquipmentApi(form)
+    if (res.code === 200) {
+      dialogVisible.value = false
+      ElMessage.success('操作成功')
+      load()
+    }
+  } finally {
+    formLoading.value = false
+  }
+}
+
+// 加载分页数据
+const load = async () => {
+  loading.value = true
+  try {
+    const res = await getEquipmentPageList(params)
+    if (res.code === 200) {
+      tableData.value = res.data?.list
+      total.value = res.data?.total
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleSearch = async () => {
+  params.page = 1
+  load()
+}
+
+const beforeAvatarUpload = (file) => {
+  const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+  if (!imageTypes.includes(file.type)) {
+    ElMessage.error('只能上传图片')
+    return false
+  }
+  if (file.size / 1024 / 1024 > 2) {
+    ElMessage.error('上传图片大小不能超过2M')
+    return false
+  }
+  return true
+}
+
+const handleFileUpload = async ({ file }) => {
+  try {
+    const res = await uploadFileApi(file)
+    if (res.code === 200) {
+      form.img = res.data?.url
+    }
+  } catch {}
+}
+
+const loadLabs = async () => {
+  const res = await getLabPageList({ page: 1, page_size: 100 })
+  if (res.code === 200) {
+    labOptions.value = res.data?.list
+  }
+}
+
+onMounted(() => {
+  loadLabs()
+  load()
+})
+</script>
+
+<style scoped>
+.avatar-uploader .avatar {
+  width: 130px;
+  height: 130px;
+  display: block;
+}
+</style>
+<style>
+.avatar-uploader .el-upload {
+  border: 1px dashed var(--el-border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: var(--el-transition-duration-fast);
+}
+.avatar-uploader .el-upload:hover {
+  border-color: var(--el-color-primary);
+}
+.el-icon.avatar-uploader-icon {
+  font-size: 28px;
+  color: #8c939d;
+  width: 130px;
+  height: 130px;
+  text-align: center;
+}
+</style>
+完整修改后内容：
+<template>
+  <div>
+    <el-card>
+      <template #header>
+        <div style="font-size: 16px; font-weight: bold">
+          <span>实验室设备管理</span>
+        </div>
+      </template>
+      <div style="margin-bottom: 10px">
+        <el-input
+          placeholder="请输入名称查询"
+          v-model="params.keywords"
+          style="width: 240px; margin-right: 8px"
+          clearable
+          @keyup.enter="handleSearch"
+          @clear="handleSearch"
+        ></el-input>
+        <el-select
+          placeholder="请选择实验室"
+          v-model="params.lab_id"
+          style="width: 200px; margin-right: 8px"
+          clearable
+          @change="handleSearch"
+          @clear="handleSearch"
+        >
+          <el-option v-for="item in labOptions" :key="item.id" :value="item.id" :label="item.lab_name">
+          </el-option>
+        </el-select>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+        <el-button type="success" :icon="Plus" @click="handleCreate">新增</el-button>
+      </div>
+
+      <el-table
+        :header-cell-style="{ backgroundColor: '#f5f7fa', color: '#333' }"
+        :data="tableData"
+        style="width: 100%"
+        v-loading="loading"
+      >
+        <el-table-column prop="lab_name" label="所属实验室" />
+        <el-table-column prop="name" label="设备名称" />
+        <el-table-column prop="img" label="图片" width="90">
+          <template #default="{ row }">
+            <div style="min-height: 50px">
+              <img
+                v-if="row.img"
+                style="display: block; width: 50px; height: 50px; border-radius: 6px"
+                :src="row.img"
+                alt=""
+              />
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="spec" label="型号规格" />
+        <el-table-column prop="quantity" label="数量" width="80" />
+        <el-table-column prop="status" label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'danger'">
+              {{ row.status === 1 ? '正常' : '维修' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="160">
+          <template #default="{ row }">
+            <el-button type="primary" text bg @click="handleEdit(row)">编辑</el-button>
+            <el-button type="danger" text bg @click="handleDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+        <el-pagination
+          v-model:current-page="params.page"
+          v-model:page-size="params.page_size"
+          :total="total"
+          background
+          layout="total, prev, pager, next"
+          @current-change="load"
+        />
+      </div>
+    </el-card>
+
+    <el-dialog v-model="dialogVisible" :title="form.id ? '编辑' : '新增'" width="450">
+      <el-form
+        ref="formRef"
+        :rules="rules"
+        :model="form"
+        label-width="100px"
+        style="width: 100%; padding-right: 30px; padding-top: 16px"
+        v-loading="loading"
+      >
+        <el-form-item label="所属实验室" prop="lab_id">
+          <el-select v-model="form.lab_id" placeholder="请选择实验室" style="width: 100%">
+            <el-option
+              v-for="item in labOptions"
+              :key="item.id"
+              :label="item.lab_name"
+              :value="item.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="设备名称" prop="name">
+          <el-input v-model="form.name" placeholder="请输入设备名称" />
+        </el-form-item>
+        <el-form-item label="说明">
+          <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入说明" />
+        </el-form-item>
+        <el-form-item label="图片">
+          <el-upload
+            class="avatar-uploader"
+            :http-request="handleFileUpload"
+            :show-file-list="false"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            :before-upload="beforeAvatarUpload"
+          >
+            <img v-if="form.img" :src="form.img" class="avatar" />
+            <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="型号规格">
+          <el-input v-model="form.spec" placeholder="例如 RTX4090 24G" />
+        </el-form-item>
+        <el-form-item label="数量" prop="quantity">
+          <el-input-number v-model="form.quantity" :min="1" :max="999" />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-radio-group v-model="form.status">
+            <el-radio :value="1">正常</el-radio>
+            <el-radio :value="0">维修</el-radio>
+          </el-radio-group>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="formLoading" @click="handleSave">确定</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { Search, Plus } from '@element-plus/icons-vue'
+import {
+  createEquipmentApi,
+  deleteEquipmentApi,
+  getEquipmentPageList,
+  updateEquipmentApi
+} from '@/api/equipment'
+import { getLabPageList } from '@/api/lab'
+import { uploadFileApi } from '@/api/file'
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+const params = reactive({
+  page: 1,
+  page_size: 10,
+  keywords: '',
+  lab_id: null
+})
+const loading = ref(false)
+const tableData = ref([])
+const labOptions = ref([])
+const total = ref(0)
+const dialogVisible = ref(false)
+const formRef = ref()
+const form = reactive({
+  id: null,
+  lab_id: null,
+  name: '',
+  description: '',
+  img: '',
+  spec: '',
+  quantity: 1,
+  status: 1
+})
+const formLoading = ref(false)
+
+const rules = {
+  lab_id: [{ required: true, message: '请选择实验室', trigger: 'change' }],
+  name: [{ required: true, message: '请输入设备名称', trigger: 'blur' }],
+  quantity: [{ required: true, message: '请输入数量', trigger: 'blur' }]
+}
+
+const resetForm = () => {
+  Object.assign(form, {
+    id: null,
+    lab_id: null,
+    name: '',
+    description: '',
+    img: '',
+    spec: '',
+    quantity: 1,
+    status: 1
+  })
+}
+
+const handleCreate = () => {
+  resetForm()
+  dialogVisible.value = true
+}
+
+const handleEdit = (row) => {
+  resetForm()
+  Object.assign(form, {
+    id: row.id,
+    lab_id: row.lab_id,
+    name: row.name,
+    description: row.description,
+    img: row.img,
+    spec: row.spec,
+    quantity: row.quantity,
+    status: row.status
+  })
+  dialogVisible.value = true
+}
+
+const handleDelete = (row) => {
+  ElMessageBox.confirm(`确认删除实验室设备 [${row.name}] ？`, '确认删除', { type: 'warning' }).then(
+    async () => {
+      const res = await deleteEquipmentApi(row.id)
+      if (res.code === 200) {
+        ElMessage.success('删除成功')
+        load()
+      }
+    }
+  )
+}
+
+// 保存
+const handleSave = async () => {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+  formLoading.value = true
+  try {
+    const res = form.id ? await updateEquipmentApi(form.id, form) : await createEquipmentApi(form)
+    if (res.code === 200) {
+      dialogVisible.value = false
+      ElMessage.success('操作成功')
+      load()
+    }
+  } finally {
+    formLoading.value = false
+  }
+}
+
+// 加载分页数据
+const load = async () => {
+  loading.value = true
+  try {
+    const res = await getEquipmentPageList({ ...params, lab_id: params.lab_id || undefined })
+    if (res.code === 200) {
+      tableData.value = res.data?.list
+      total.value = res.data?.total
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleSearch = async () => {
+  params.page = 1
+  load()
+}
+
+const beforeAvatarUpload = (file) => {
+  const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+  if (!imageTypes.includes(file.type)) {
+    ElMessage.error('只能上传图片')
+    return false
+  }
+  if (file.size / 1024 / 1024 > 2) {
+    ElMessage.error('上传图片大小不能超过2M')
+    return false
+  }
+  return true
+}
+
+const handleFileUpload = async ({ file }) => {
+  try {
+    const res = await uploadFileApi(file)
+    if (res.code === 200) {
+      form.img = res.data?.url
+    }
+  } catch {}
+}
+
+const loadLabs = async () => {
+  const res = await getLabPageList({ page: 1, page_size: 100 })
+  if (res.code === 200) {
+    labOptions.value = res.data?.list
+  }
+}
+
+onMounted(() => {
+  loadLabs()
+  load()
+})
+</script>
+
+<style scoped>
+.avatar-uploader .avatar {
+  width: 130px;
+  height: 130px;
+  display: block;
+}
+</style>
+<style>
+.avatar-uploader .el-upload {
+  border: 1px dashed var(--el-border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: var(--el-transition-duration-fast);
+}
+.avatar-uploader .el-upload:hover {
+  border-color: var(--el-color-primary);
+}
+.el-icon.avatar-uploader-icon {
+  font-size: 28px;
+  color: #8c939d;
+  width: 130px;
+  height: 130px;
+  text-align: center;
+}
+</style>
+======================================================================
+文件：lab-agent\frontend\src\views\LabEquipment.vue
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -4,7 +4,7 @@
+       <template #header>
+         <div style="display: flex; justify-content: space-between; align-items: center">
+           <div style="font-size: 16px; font-weight: bold">
+-            <span>{{ lab?.name || '实验室' }}设备列表</span>
++            <span>{{ lab?.lab_name || '实验室' }}设备列表</span>
+           </div>
+           <div>
+             <el-button type="primary" @click="handlReserveLab">预约实验室</el-button>
+@@ -78,7 +78,7 @@
+       <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+         <el-pagination
+           v-model:current-page="params.page"
+-          v-model:page-size="params.pageSize"
++          v-model:page-size="params.page_size"
+           :total="total"
+           background
+           layout="total, prev, pager, next"
+@@ -92,7 +92,7 @@
+ <script setup>
+ import { getLabDetail} from '@/api/lab'
+ import { ElMessage } from 'element-plus'
+-import { ref, reactive, onMounted } from 'vue'
++import { ref, reactive, watch } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+ import { getEquipmentPageList } from '@/api/equipment'
+ 
+@@ -100,18 +100,18 @@
+ const router = useRouter()
+ 
+ const lab = ref(null)
+-const params = {
++const params = reactive({
+   page: 1,
+   page_size: 10,
+   lab_id: Number(route.query.lab_id) // "8" -> 8
+-}
++})
+ const loading = ref(false)
+ const tableData = ref([])
+ const total = ref(0)
+ 
+-const handlReserveLab = () => {}
++const handlReserveLab = () => ElMessage.info('预约功能尚未开放')
+ 
+-const handleReserveEquipment = () => {}
++const handleReserveEquipment = () => ElMessage.info('预约功能尚未开放')
+ 
+ const loadLab = async () => {
+   if (!params.lab_id) {
+@@ -138,8 +138,22 @@
+   }
+ }
+ 
+-onMounted(() => {
+-  loadLab()
+-  loadEquipment()
+-})
++watch(() => route.query.lab_id, async (value) => {
++  const id = Number(value)
++  lab.value = null
++  tableData.value = []
++  total.value = 0
++  if (!Number.isInteger(id) || id <= 0) {
++    ElMessage.error('缺少或无效的实验室 ID')
++    return
++  }
++  params.lab_id = id
++  params.page = 1
++  try {
++    await loadLab()
++    await loadEquipment()
++  } catch {
++    // 请求拦截器已提示错误。
++  }
++}, { immediate: true })
+ </script>
+完整修改前内容：
+<template>
+  <div>
+    <el-card>
+      <template #header>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <div style="font-size: 16px; font-weight: bold">
+            <span>{{ lab?.name || '实验室' }}设备列表</span>
+          </div>
+          <div>
+            <el-button type="primary" @click="handlReserveLab">预约实验室</el-button>
+            <el-button @click="router.push('/manager/lablist')">返回实验室列表</el-button>
+          </div>
+        </div>
+      </template>
+      <div
+        v-if="lab"
+        style="
+          color: #666;
+          margin-bottom: 16px;
+          background-color: #f4f5ff;
+          padding: 10px;
+          border-radius: 6px;
+        "
+      >
+        <div style="margin-bottom: 10px">简介：{{ lab.description }}</div>
+        <div>
+          位置：{{ lab.location }} <span style="margin: 0 10px">|</span> 容纳 {{ lab.capacity }} 人
+          <span style="margin: 0 10px">|</span>
+          开放：{{ lab.open_time && lab.close_time ? `${lab.open_time} - ${lab.close_time}` : '-' }}
+        </div>
+      </div>
+
+      <el-table
+        :header-cell-style="{ backgroundColor: '#f5f7fa', color: '#333' }"
+        :data="tableData"
+        style="width: 100%"
+        v-loading="loading"
+      >
+        <el-table-column prop="img" label="图片" width="100">
+          <template #default="{ row }">
+            <div style="min-height: 50px; display: flex; align-items: center">
+              <el-image
+                v-if="row.img"
+                style="display: block; width: 50px; height: 50px; border-radius: 6px"
+                :src="row.img"
+                :preview-src-list="[row.img]"
+                :preview-teleported="true"
+                alt=""
+              />
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="name" label="设备名称" />
+
+        <el-table-column prop="spec" label="型号规格" />
+        <el-table-column prop="quantity" label="数量" width="80" />
+        <el-table-column prop="status" label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'danger'">
+              {{ row.status === 1 ? '正常' : '维修' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="100">
+          <template #default="{ row }">
+            <el-button
+              :disabled="!row.status"
+              type="primary"
+              text
+              bg
+              @click="handleReserveEquipment(row)"
+              >预约</el-button
+            >
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+        <el-pagination
+          v-model:current-page="params.page"
+          v-model:page-size="params.pageSize"
+          :total="total"
+          background
+          layout="total, prev, pager, next"
+          @current-change="loadEquipment"
+        />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import { getLabDetail} from '@/api/lab'
+import { ElMessage } from 'element-plus'
+import { ref, reactive, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getEquipmentPageList } from '@/api/equipment'
+
+const route = useRoute()
+const router = useRouter()
+
+const lab = ref(null)
+const params = {
+  page: 1,
+  page_size: 10,
+  lab_id: Number(route.query.lab_id) // "8" -> 8
+}
+const loading = ref(false)
+const tableData = ref([])
+const total = ref(0)
+
+const handlReserveLab = () => {}
+
+const handleReserveEquipment = () => {}
+
+const loadLab = async () => {
+  if (!params.lab_id) {
+    ElMessage.error('缺少实验室查询条件 [lab_id]')
+    return
+  }
+  const res = await getLabDetail(params.lab_id)
+  if (res.code === 200) {
+    lab.value = res.data
+  }
+}
+
+// 加载设备分页数据
+const loadEquipment = async () => {
+  loading.value = true
+  try {
+    const res = await getEquipmentPageList(params)
+    if (res.code === 200) {
+      tableData.value = res.data?.list
+      total.value = res.data?.total
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadLab()
+  loadEquipment()
+})
+</script>
+完整修改后内容：
+<template>
+  <div>
+    <el-card>
+      <template #header>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <div style="font-size: 16px; font-weight: bold">
+            <span>{{ lab?.lab_name || '实验室' }}设备列表</span>
+          </div>
+          <div>
+            <el-button type="primary" @click="handlReserveLab">预约实验室</el-button>
+            <el-button @click="router.push('/manager/lablist')">返回实验室列表</el-button>
+          </div>
+        </div>
+      </template>
+      <div
+        v-if="lab"
+        style="
+          color: #666;
+          margin-bottom: 16px;
+          background-color: #f4f5ff;
+          padding: 10px;
+          border-radius: 6px;
+        "
+      >
+        <div style="margin-bottom: 10px">简介：{{ lab.description }}</div>
+        <div>
+          位置：{{ lab.location }} <span style="margin: 0 10px">|</span> 容纳 {{ lab.capacity }} 人
+          <span style="margin: 0 10px">|</span>
+          开放：{{ lab.open_time && lab.close_time ? `${lab.open_time} - ${lab.close_time}` : '-' }}
+        </div>
+      </div>
+
+      <el-table
+        :header-cell-style="{ backgroundColor: '#f5f7fa', color: '#333' }"
+        :data="tableData"
+        style="width: 100%"
+        v-loading="loading"
+      >
+        <el-table-column prop="img" label="图片" width="100">
+          <template #default="{ row }">
+            <div style="min-height: 50px; display: flex; align-items: center">
+              <el-image
+                v-if="row.img"
+                style="display: block; width: 50px; height: 50px; border-radius: 6px"
+                :src="row.img"
+                :preview-src-list="[row.img]"
+                :preview-teleported="true"
+                alt=""
+              />
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="name" label="设备名称" />
+
+        <el-table-column prop="spec" label="型号规格" />
+        <el-table-column prop="quantity" label="数量" width="80" />
+        <el-table-column prop="status" label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'danger'">
+              {{ row.status === 1 ? '正常' : '维修' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="100">
+          <template #default="{ row }">
+            <el-button
+              :disabled="!row.status"
+              type="primary"
+              text
+              bg
+              @click="handleReserveEquipment(row)"
+              >预约</el-button
+            >
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+        <el-pagination
+          v-model:current-page="params.page"
+          v-model:page-size="params.page_size"
+          :total="total"
+          background
+          layout="total, prev, pager, next"
+          @current-change="loadEquipment"
+        />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import { getLabDetail} from '@/api/lab'
+import { ElMessage } from 'element-plus'
+import { ref, reactive, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getEquipmentPageList } from '@/api/equipment'
+
+const route = useRoute()
+const router = useRouter()
+
+const lab = ref(null)
+const params = reactive({
+  page: 1,
+  page_size: 10,
+  lab_id: Number(route.query.lab_id) // "8" -> 8
+})
+const loading = ref(false)
+const tableData = ref([])
+const total = ref(0)
+
+const handlReserveLab = () => ElMessage.info('预约功能尚未开放')
+
+const handleReserveEquipment = () => ElMessage.info('预约功能尚未开放')
+
+const loadLab = async () => {
+  if (!params.lab_id) {
+    ElMessage.error('缺少实验室查询条件 [lab_id]')
+    return
+  }
+  const res = await getLabDetail(params.lab_id)
+  if (res.code === 200) {
+    lab.value = res.data
+  }
+}
+
+// 加载设备分页数据
+const loadEquipment = async () => {
+  loading.value = true
+  try {
+    const res = await getEquipmentPageList(params)
+    if (res.code === 200) {
+      tableData.value = res.data?.list
+      total.value = res.data?.total
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(() => route.query.lab_id, async (value) => {
+  const id = Number(value)
+  lab.value = null
+  tableData.value = []
+  total.value = 0
+  if (!Number.isInteger(id) || id <= 0) {
+    ElMessage.error('缺少或无效的实验室 ID')
+    return
+  }
+  params.lab_id = id
+  params.page = 1
+  try {
+    await loadLab()
+    await loadEquipment()
+  } catch {
+    // 请求拦截器已提示错误。
+  }
+}, { immediate: true })
+</script>
+======================================================================
+文件：lab-agent\frontend\src\views\Lablist.vue
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -39,7 +39,7 @@
+                   style="width: 100%; height: 150px; background-color: #f5f7fa; border-radius: 6px"
+               ></div>
+               <div style="font-size: 16px; font-weight: bold; margin-top: 10px">
+-                {{ item.name }}
++                {{ item.lab_name }}
+               </div>
+               <div style="font-size: 13px; margin-top: 8px; color: #666">
+                 位置：{{ item.location || '-' }}
+@@ -96,7 +96,7 @@
+ }
+ 
+ const handleReserve = (lab) => {
+-  ElMessage.info(`稍后开发预约实验室 ${lab.name}`)
++  ElMessage.info(`稍后开发预约实验室 ${lab.lab_name}`)
+ }
+ 
+ // 加载分页数据
+
+完整修改前内容：
+<template>
+  <div>
+    <el-card>
+      <template #header>
+        <div style="font-size: 16px; font-weight: bold">
+          <span>实验室列表</span>
+        </div>
+      </template>
+      <div style="margin-bottom: 10px">
+        <el-input
+            placeholder="请输入名称查询"
+            v-model="params.keywords"
+            style="width: 240px; margin-right: 8px"
+            clearable
+            @keyup.enter="handleSearch"
+            @clear="handleSearch"
+        ></el-input>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+      </div>
+
+      <div>
+        <el-row :gutter="16" v-loading="loading">
+          <el-col v-for="item in tableData" :key="item.id" :span="6" style="margin-bottom: 16px">
+            <el-card shadow="hover">
+              <img
+                  v-if="item.img"
+                  :src="item.img"
+                  alt=""
+                  style="
+                  display: block;
+                  width: 100%;
+                  height: 150px;
+                  object-fit: cover;
+                  border-radius: 6px;
+                "
+              />
+              <div
+                  v-else
+                  style="width: 100%; height: 150px; background-color: #f5f7fa; border-radius: 6px"
+              ></div>
+              <div style="font-size: 16px; font-weight: bold; margin-top: 10px">
+                {{ item.name }}
+              </div>
+              <div style="font-size: 13px; margin-top: 8px; color: #666">
+                位置：{{ item.location || '-' }}
+              </div>
+              <div style="font-size: 13px; margin-top: 6px; color: #666">
+                容量：{{ item.capacity }} 人
+              </div>
+              <div style="font-size: 13px; margin-top: 6px; color: #666">
+                开放：{{
+                  item.open_time && item.close_time ? `${item.open_time} - ${item.close_time}` : '-'
+                }}
+              </div>
+              <div style="margin-top: 12px; display: flex; gap: 8px">
+                <el-button style="flex: 1" @click="handleViewEquipment(item)">查看设备</el-button>
+                <el-button style="flex: 1" type="primary" @click="handleReserve(item)">预约</el-button>
+              </div>
+            </el-card>
+          </el-col>
+        </el-row>
+
+        <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+          <el-pagination
+              v-model:current-page="params.page"
+              v-model:page-size="params.page_size"
+              :total="total"
+              background
+              layout="total, prev, pager, next"
+              @current-change="load"
+          />
+        </div>
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import {ref, reactive, onMounted} from 'vue'
+import {getLabPageList} from '@/api/lab'
+import {Search} from '@element-plus/icons-vue'
+import {ElMessage} from 'element-plus'
+import router from '@/router'
+
+const params = reactive({
+  page: 1,
+  page_size: 10,
+  keywords: ''
+})
+const loading = ref(false)
+const tableData = ref([])
+const total = ref(0)
+
+const handleViewEquipment = (lab) => {
+  router.push({path: '/manager/lab-equipment', query: {lab_id: lab.id}})
+}
+
+const handleReserve = (lab) => {
+  ElMessage.info(`稍后开发预约实验室 ${lab.name}`)
+}
+
+// 加载分页数据
+const load = async () => {
+  loading.value = true
+  try {
+    const res = await getLabPageList(params)
+    if (res.code === 200) {
+      tableData.value = res.data?.list
+      total.value = res.data?.total
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleSearch = () => {
+  params.page = 1
+  load()
+}
+
+onMounted(() => {
+  load()
+})
+</script>
+完整修改后内容：
+<template>
+  <div>
+    <el-card>
+      <template #header>
+        <div style="font-size: 16px; font-weight: bold">
+          <span>实验室列表</span>
+        </div>
+      </template>
+      <div style="margin-bottom: 10px">
+        <el-input
+            placeholder="请输入名称查询"
+            v-model="params.keywords"
+            style="width: 240px; margin-right: 8px"
+            clearable
+            @keyup.enter="handleSearch"
+            @clear="handleSearch"
+        ></el-input>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+      </div>
+
+      <div>
+        <el-row :gutter="16" v-loading="loading">
+          <el-col v-for="item in tableData" :key="item.id" :span="6" style="margin-bottom: 16px">
+            <el-card shadow="hover">
+              <img
+                  v-if="item.img"
+                  :src="item.img"
+                  alt=""
+                  style="
+                  display: block;
+                  width: 100%;
+                  height: 150px;
+                  object-fit: cover;
+                  border-radius: 6px;
+                "
+              />
+              <div
+                  v-else
+                  style="width: 100%; height: 150px; background-color: #f5f7fa; border-radius: 6px"
+              ></div>
+              <div style="font-size: 16px; font-weight: bold; margin-top: 10px">
+                {{ item.lab_name }}
+              </div>
+              <div style="font-size: 13px; margin-top: 8px; color: #666">
+                位置：{{ item.location || '-' }}
+              </div>
+              <div style="font-size: 13px; margin-top: 6px; color: #666">
+                容量：{{ item.capacity }} 人
+              </div>
+              <div style="font-size: 13px; margin-top: 6px; color: #666">
+                开放：{{
+                  item.open_time && item.close_time ? `${item.open_time} - ${item.close_time}` : '-'
+                }}
+              </div>
+              <div style="margin-top: 12px; display: flex; gap: 8px">
+                <el-button style="flex: 1" @click="handleViewEquipment(item)">查看设备</el-button>
+                <el-button style="flex: 1" type="primary" @click="handleReserve(item)">预约</el-button>
+              </div>
+            </el-card>
+          </el-col>
+        </el-row>
+
+        <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+          <el-pagination
+              v-model:current-page="params.page"
+              v-model:page-size="params.page_size"
+              :total="total"
+              background
+              layout="total, prev, pager, next"
+              @current-change="load"
+          />
+        </div>
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import {ref, reactive, onMounted} from 'vue'
+import {getLabPageList} from '@/api/lab'
+import {Search} from '@element-plus/icons-vue'
+import {ElMessage} from 'element-plus'
+import router from '@/router'
+
+const params = reactive({
+  page: 1,
+  page_size: 10,
+  keywords: ''
+})
+const loading = ref(false)
+const tableData = ref([])
+const total = ref(0)
+
+const handleViewEquipment = (lab) => {
+  router.push({path: '/manager/lab-equipment', query: {lab_id: lab.id}})
+}
+
+const handleReserve = (lab) => {
+  ElMessage.info(`稍后开发预约实验室 ${lab.lab_name}`)
+}
+
+// 加载分页数据
+const load = async () => {
+  loading.value = true
+  try {
+    const res = await getLabPageList(params)
+    if (res.code === 200) {
+      tableData.value = res.data?.list
+      total.value = res.data?.total
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleSearch = () => {
+  params.page = 1
+  load()
+}
+
+onMounted(() => {
+  load()
+})
+</script>
+======================================================================
+文件：lab-agent\frontend\src\api\lab.js
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -13,7 +13,7 @@
+ * */
+ export function getLabDetail(lab_id) {
+   return request({
+-    url: '/api/lab/{lab_id}}',
++    url: `/api/lab/${lab_id}`,
+     method: 'get',
+   })
+ }
+
+完整修改前内容：
+import request from '@/utils/request'
+
+/** 分页查询实验室 */
+export function getLabPageList(params) {
+  return request({
+    url: '/api/lab/list',
+    method: 'get',
+    params
+  })
+}
+/*
+* 查询实验室详情
+* */
+export function getLabDetail(lab_id) {
+  return request({
+    url: '/api/lab/{lab_id}}',
+    method: 'get',
+  })
+}
+
+/** 新增实验室 */
+export function createLabApi(data) {
+  return request({
+    url: '/api/lab',
+    method: 'post',
+    data
+  })
+}
+
+/** 修改实验室 */
+export function updateLabApi(labId, data) {
+  return request({
+    url: `/api/lab/${labId}`,
+    method: 'put',
+    data
+  })
+}
+
+/** 删除实验室 */
+export function deleteLabApi(labId) {
+  return request({
+    url: `/api/lab/${labId}`,
+    method: 'delete'
+  })
+}
+完整修改后内容：
+import request from '@/utils/request'
+
+/** 分页查询实验室 */
+export function getLabPageList(params) {
+  return request({
+    url: '/api/lab/list',
+    method: 'get',
+    params
+  })
+}
+/*
+* 查询实验室详情
+* */
+export function getLabDetail(lab_id) {
+  return request({
+    url: `/api/lab/${lab_id}`,
+    method: 'get',
+  })
+}
+
+/** 新增实验室 */
+export function createLabApi(data) {
+  return request({
+    url: '/api/lab',
+    method: 'post',
+    data
+  })
+}
+
+/** 修改实验室 */
+export function updateLabApi(labId, data) {
+  return request({
+    url: `/api/lab/${labId}`,
+    method: 'put',
+    data
+  })
+}
+
+/** 删除实验室 */
+export function deleteLabApi(labId) {
+  return request({
+    url: `/api/lab/${labId}`,
+    method: 'delete'
+  })
+}
+======================================================================
+文件：lab-agent\frontend\src\router\index.js
+
+差异（- 修改前，+ 修改后）：
+--- 修改前
++++ 修改后
+@@ -16,7 +16,8 @@
+                 {path: 'password', name: 'Password', component: () => import('@/views/Password.vue')},
+                 {path: 'user', name: 'User', component: () => import('@/views/User.vue')},
+                 { path: 'equipment', name: 'Equipment', component: () => import('@/views/Equipment.vue') },
+-                { path: 'lablist', name: 'Lablist', component: () => import('@/views/Lablist.vue') }
++                { path: 'lablist', name: 'Lablist', component: () => import('@/views/Lablist.vue') },
++                { path: 'lab-equipment', name: 'LabEquipment', component: () => import('@/views/LabEquipment.vue') }
+ 
+             ]
+         },
+
+完整修改前内容：
+import {createRouter, createWebHistory} from 'vue-router'
+import {getToken} from '@/utils/auth'
+
+const router = createRouter({
+    history: createWebHistory(import.meta.env.BASE_URL),
+    routes: [
+        {path: '/', redirect: '/manager/home'},
+        {
+            path: '/manager',
+            name: 'Layout',
+            component: () => import('@/layouts/Layout.vue'),
+            children: [
+                {path: 'home', name: 'Home', component: () => import('@/views/Home.vue')},
+                {path: 'lab', name: 'Lab', component: () => import('@/views/Lab.vue')},
+                {path: 'profile', name: 'Profile', component: () => import('@/views/Profile.vue')},
+                {path: 'password', name: 'Password', component: () => import('@/views/Password.vue')},
+                {path: 'user', name: 'User', component: () => import('@/views/User.vue')},
+                { path: 'equipment', name: 'Equipment', component: () => import('@/views/Equipment.vue') },
+                { path: 'lablist', name: 'Lablist', component: () => import('@/views/Lablist.vue') }
+
+            ]
+        },
+        {path: '/login', name: 'Login', component: () => import('@/views/Login.vue')},
+        {path: '/register', name: 'Register', component: () => import('@/views/Register.vue')}
+    ]
+})
+
+
+// 路由守卫：验证token
+router.beforeEach((to, from) => {
+    const token = getToken()
+
+    if (to.path === '/login' || to.path === '/register') {
+        return true
+    } else {
+        return token ? true : '/login'
+    }
+})
+
+export default router
+
+完整修改后内容：
+import {createRouter, createWebHistory} from 'vue-router'
+import {getToken} from '@/utils/auth'
+
+const router = createRouter({
+    history: createWebHistory(import.meta.env.BASE_URL),
+    routes: [
+        {path: '/', redirect: '/manager/home'},
+        {
+            path: '/manager',
+            name: 'Layout',
+            component: () => import('@/layouts/Layout.vue'),
+            children: [
+                {path: 'home', name: 'Home', component: () => import('@/views/Home.vue')},
+                {path: 'lab', name: 'Lab', component: () => import('@/views/Lab.vue')},
+                {path: 'profile', name: 'Profile', component: () => import('@/views/Profile.vue')},
+                {path: 'password', name: 'Password', component: () => import('@/views/Password.vue')},
+                {path: 'user', name: 'User', component: () => import('@/views/User.vue')},
+                { path: 'equipment', name: 'Equipment', component: () => import('@/views/Equipment.vue') },
+                { path: 'lablist', name: 'Lablist', component: () => import('@/views/Lablist.vue') },
+                { path: 'lab-equipment', name: 'LabEquipment', component: () => import('@/views/LabEquipment.vue') }
+
+            ]
+        },
+        {path: '/login', name: 'Login', component: () => import('@/views/Login.vue')},
+        {path: '/register', name: 'Register', component: () => import('@/views/Register.vue')}
+    ]
+})
+
+
+// 路由守卫：验证token
+router.beforeEach((to, from) => {
+    const token = getToken()
+
+    if (to.path === '/login' || to.path === '/register') {
+        return true
+    } else {
+        return token ? true : '/login'
+    }
+})
+
+export default router

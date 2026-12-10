@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.common.response import Response
 from app.database import get_db
@@ -48,8 +48,8 @@ def update_password(
 
 @router.get("/list", dependencies=[Depends(get_current_admin)])
 def get_user_list(
-        page: int = 1,
-        page_size: int = 10,
+        page: int = Query(1, ge=1),
+        page_size: int = Query(10, ge=1, le=100),
         keywords: str | None = None,
         db: Session = Depends(get_db),
 ):
@@ -71,13 +71,13 @@ def update_user(data: UserUpdateRequest,
                 user_id: int,
                 db: Session = Depends(get_db)
                 ):
-    res = user_service.update_user(db, user_id, data),
+    res = user_service.update_user(db, user_id, data)
     return Response.success(data=res)
 
 @router.delete("/{user_id}")
 def delete_user(
         user_id: int,
-        current_user: User = Depends(get_current_user),
+        current_user: User = Depends(get_current_admin),
         db: Session = Depends(get_db)
 ):
     user_service.delete_user(db, user_id, current_user)

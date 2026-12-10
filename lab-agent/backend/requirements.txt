@@ -7,3 +7,4 @@ bcrypt==5.0.0
 PyJWT==2.13.0
 cryptography
 python-multipart
+cryptography

@@ -28,7 +28,7 @@ def get_db():
 # 如果A和B两个类继承自DeclarativeBase，那他们就不贡献metadata，如果a继承自DeclarativeBase，而b，c，d继承自a那么，abcd都共享metadata，
 class Base(DeclarativeBase):            #DeclarativeBase是SQLAlchemy 提供的声明式基类提供 ORM 自动映射机制
     id: Mapped[int] = mapped_column(
-        primary_key=True, autoincrement=True, comment="主键id"
+        primary_key=True, autoincrement=True, comment="主键id",sort_order=-1      #sort_order值越小，数据库创建后字段越靠前
     )
     create_time: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.now, comment='创建时间'
