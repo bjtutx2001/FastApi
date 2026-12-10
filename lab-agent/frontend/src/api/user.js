@@ -24,3 +24,46 @@ export function updatePasswordApi(data) {
     data
   })
 }
+
+/**
+ * 分页模糊查询用户列表
+ */
+export function getUserPageList(params) {
+  return request({
+    url: '/api/user/list',
+    method: 'get',
+    params
+  })
+}
+
+/**
+ * 新增用户
+ */
+export function createUserApi(data) {
+  return request({
+    url: '/api/user',
+    method: 'post',
+    data
+  })
+}
+
+/**
+ * 修改用户
+ */
+export function updateUserApi(userId, data) {
+  return request({
+    url: `/api/user/${userId}`,
+    method: 'put',
+    data
+  })
+}
+
+/**
+ * 删除用户
+ */
+export function deleteUserApi(userId) {
+  return request({
+    url: `/api/user/${userId}`,
+    method: 'delete'
+  })
+}

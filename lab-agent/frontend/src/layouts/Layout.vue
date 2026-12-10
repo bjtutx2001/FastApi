@@ -40,7 +40,7 @@
               </el-icon>
               <span>系统首页</span>
             </el-menu-item>
-            <el-menu-item index="/manager/lab">
+            <el-menu-item v-if="userInfo?.role === 'admin'" index="/manager/lab">
               <el-icon>
                 <House/>
               </el-icon>
@@ -52,7 +52,7 @@
               </el-icon>
               <span>设备列表管理</span>
             </el-menu-item>
-            <el-menu-item index="/manager/user">
+            <el-menu-item v-if="userInfo?.role === 'admin'" index="/manager/user">
               <el-icon>
                 <User/>
               </el-icon>

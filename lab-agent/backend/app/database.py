@@ -24,6 +24,8 @@ def get_db():
 # ORM对象关系映射，实现面对对象的程序代码和关系型数据库之间建立自动转换的桥梁
 # Mapped 是 SQLAlchemy 提供的一种泛型类型注解，用于声明某个属性是 ORM 映射属性，并标注其 Python 数据类型。例如id: Mapped[int]说明这个属性是ORM映射属性，属性类型是int，Mapped[int]对应于SQLAlchemy类型Integer，也就是数据库的int类型
 # mapped_column() 是用于声明和配置数据库映射字段的函数。
+# 继承自DeclarativeBase，SQLAlchemy 就会为这个基类自动准备 metadata 和 ORM 注册器 registry，后面继承自Base的类都会共享这个metadata
+# 如果A和B两个类继承自DeclarativeBase，那他们就不贡献metadata，如果a继承自DeclarativeBase，而b，c，d继承自a那么，abcd都共享metadata，
 class Base(DeclarativeBase):            #DeclarativeBase是SQLAlchemy 提供的声明式基类提供 ORM 自动映射机制
     id: Mapped[int] = mapped_column(
         primary_key=True, autoincrement=True, comment="主键id"
