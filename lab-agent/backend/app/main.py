@@ -1,7 +1,8 @@
+import asyncio
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from starlette.staticfiles import StaticFiles
-
 from app.config import UPLOAD_DIR
 from app.database import Base, engine
 from app.api import api
@@ -14,6 +15,7 @@ from app.common.exceptions import (
 )
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
+from app.services import reservation_service
 
 
 
@@ -35,11 +37,22 @@ from app.models.reservation import Reservation
 # metadata	提供需要创建的所有表结构;create_all()	根据表结构生成并执行建表操作;engine	提供访问数据库的能力
 Base.metadata.create_all(bind=engine)  # 自动创建数据库表
 
+
+@asynccontextmanager    #异步上下文管理器
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(
+        reservation_service.run_expire_scan()
+    )  # 启动项目开启异步的扫描任务
+    yield
+    task.cancel()  # 关闭项目同时取消异步任务
+
+
 # 建的是整个 FastAPI 应用程序的实例对象
 app = FastAPI(
     title="Lab Agent API",
     description="智能体项目后端接口",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 #进行前后端跨域配置

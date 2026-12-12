@@ -10,13 +10,20 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str
     JWT_EXPIRE_HOURS: int = 24
     JWT_ALGORITHM: str = "HS256"
+    OPENAI_API_KEY: str
+    OPENAI_API_BASE: str
+    MODEL: str
+    SYSTEM_PROMPT: str
 
+    # model_config是 Pydantic规定的配置属性名，用于设置模型的行为。
+    # SettingsConfigDict继承自ConfigDict，搭配BaseSettings使用，除了支持configdict的配置项，还额外增加了有关环境变量的配置，比如环境变量的路径、文件编码、前缀等等
+    # 真正负责读取环境变量的是BaseSettings，SettingsConfigDict只是提供配置规则。
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env", env_file_encoding="utf-8"
     )
 
 
-# 看上去没有交换，但是还是能读取配置信息，因为：
+# 看上去没有交互，但是还是能读取配置信息，因为：
 # DATABASE_URL: str 并没有主动读取 .env，它只是声明了一个需要被赋值的字段。真正负责读取和匹配的是 BaseSettings 在实例化过程中实现的机制。
 """
 pydantic_settings配置来源优先级：
@@ -26,7 +33,7 @@ pydantic_settings配置来源优先级：
 4、文件机密（Secrets）
 5、默认字段值
 """
-
+#实例化就得到了一个按照Settings配置规则读取的配置信息，存储在settings
 settings = Settings()
 # print(Settings.model_fields)
 # print(Settings.model_config)

@@ -17,7 +17,10 @@ const router = createRouter({
                 {path: 'user', name: 'User', component: () => import('@/views/User.vue')},
                 { path: 'equipment', name: 'Equipment', component: () => import('@/views/Equipment.vue') },
                 { path: 'lablist', name: 'Lablist', component: () => import('@/views/Lablist.vue') },
-                { path: 'lab-equipment', name: 'LabEquipment', component: () => import('@/views/LabEquipment.vue') }
+                { path: 'lab-equipment', name: 'LabEquipment', component: () => import('@/views/LabEquipment.vue') },
+                {path: 'my-reservation', name: 'MyReservation', component: () => import('@/views/MyReservation.vue')},
+                {path: 'audit-reservation', name: 'AuditReservation', component: () => import('@/views/AuditReservation.vue')},
+                {path: 'ai-chat', name: 'AIChat', component: () => import('@/views/AIChat.vue')},
 
             ]
         },

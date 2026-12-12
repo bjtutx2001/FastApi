@@ -1,16 +1,22 @@
 from datetime import datetime
-
 from sqlalchemy.orm import Session
 from app.common.exceptions import BusinessException
+from app.database import SessionLocal
 from app.models.equipment import Equipment
 from app.models.lab import Lab
 from app.models.reservation import Reservation
 from app.models.user import User
-from app.schemas.reservation import ReservationCreateRequest
+from app.schemas.reservation import ReservationCreateRequest, ReservationResponse
+from app.schemas.user import PageResponse
+import asyncio
 
 
 #业务逻辑无非就是写一堆if判断数据的合法性
-def CreateReservation(db:Session,current_user:User,data:ReservationCreateRequest) :
+def create_reservation(
+        db:Session,
+        current_user:User,
+        data:ReservationCreateRequest
+) :
     """创建预约记录"""
     #判断传过来的数据是否合法
     #预约日期只能是未来      strftime是日期转字符串，strptime是字符串转日期
@@ -71,5 +77,92 @@ def CreateReservation(db:Session,current_user:User,data:ReservationCreateRequest
     )
     db.add(add_res)
     db.commit()
+
+def get_reservation_page_list(
+        db:Session,
+        current_user:User,
+        page:int,
+        page_size:int,
+        status:int | None = None
+):
+    """查询预约的记录"""
+    query = db.query(Reservation)
+    if current_user.role != 'admin':
+        #学生的记录
+        query = query.filter(Reservation.user_id == current_user.id)
+    if status is not None:      #if A 会把空值None、空字符串、集合、列表和False和0判断为False，而if A is not None是严格要求不为None，其他的一律为False
+        query = query.filter(Reservation.status == status)
+    total = query.count()
+    items = (
+        query.order_by(Reservation.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    result = []
+    for item in items:
+        res = ReservationResponse.model_validate(item)
+        res.user_name = item.user.name if item.user else None
+        res.lab_name = item.lab.lab_name if item.lab else None
+        res.equipment_name = item.equipment.name if item.equipment else None
+        result.append(res)
+    return PageResponse(list=result,total=total)
+
+def cancel_reservation(
+        db:Session,
+        current_user:User,
+        reservation_id:int
+):
+    """学生取消预约"""
+    item = db.query(Reservation).filter(Reservation.id == reservation_id).first()
+    if not item:
+        raise BusinessException(message='预约记录不存在')
+    if item.user_id != current_user.id:
+        raise BusinessException(message='无权限',code=403)
+    if item.status != 0:
+        raise BusinessException(message='当前状态无法取消')
+    # item是数据库查询返回的ORM模型实例，它对应数据库中的一条预约记录。修改item相当于修改数据库数据
+    item.status = 3
+    db.commit()
+
+def audit_reservation(
+        db:Session,
+        reservation_id:int,
+        status:int
+):
+    """管理员审核"""
+    if status not in [1,2]:
+        raise BusinessException(message='审核状态错误')
+    item = db.query(Reservation).filter(Reservation.id == reservation_id).first()
+    if not item:
+        raise BusinessException(message='预约记录不存在')
+    if item.status != 0:
+        raise BusinessException(message='当前状态不支持审核')
+    item.status = status
+    db.commit()
+
+def expire_pending_reservation():
+    """批量取消过期预约"""
+    db = SessionLocal
+    try:
+        now = datetime.now()
+        date = now.strftime('%Y-%m-%d')
+        time = now.strftime('%H:%M')
+        items = db.query(Reservation).filter(Reservation.status == 0).all()
+        change = False
+        for item in items:
+            if item.date < date or (item.date == date and item.end_time <= time):
+                item.status = 3
+                change = True
+        if change:
+            db.commit()
+    finally:
+        db.close()
+
+async def run_expire_scan():
+    """扫描器"""
+    while True:
+        expire_pending_reservation()
+        await asyncio.sleep(60)         #一分钟扫描一次
 
 
