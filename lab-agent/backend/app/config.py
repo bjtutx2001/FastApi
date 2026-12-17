@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str
     OPENAI_API_BASE: str
     MODEL: str
+    EMBED_MODEL:str
     SYSTEM_PROMPT: str
 
     # model_config是 Pydantic规定的配置属性名，用于设置模型的行为。
