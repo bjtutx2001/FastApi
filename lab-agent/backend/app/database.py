@@ -5,7 +5,7 @@ from datetime import datetime
 
 engine = create_engine(settings.DATABASE_URL)
 
-# 初始化数据库会话工厂
+# 初始化数据库会话工厂,工厂？因为它可以按照提前设置好的配置，批量创建具有相同配置的数据库会话。
 SessionLocal = sessionmaker(
     bind=engine,
     autoflush=False

@@ -24,7 +24,7 @@ def get_lab_page_list(db: Session, page: int, page_size: int, keywords: str | No
         query.order_by(Lab.id.desc())
         .offset((page - 1) * page_size)     #offset(...)：跳过前面各页的数据。
         .limit(page_size)                   #limit(page_size)：最多取一页。
-        .all()                              #.all()：执行查询，得到 Lab 对象列表。
+        .all()                              #.all()：执行查询，得到 Lab 对象列表。列表中的每一个元素都是ORM模型的实例对象
     )
     return PageResponse(
         list=[LabResponse.model_validate(item) for item in items], total=total
