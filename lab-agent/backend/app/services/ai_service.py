@@ -1,26 +1,18 @@
 import json
 import logging
 from typing import Any
-
-from langchain.chat_models import init_chat_model
 from langchain_core.messages import ToolMessage
 from sqlalchemy.orm import Session
 from app.common.exceptions import BusinessException
 from app.config import settings
 from app.schemas.ai import ChatRequest
 from app.services import kb_service, lab_service, equipment_service
+from app.services.get_model import get_client
 
 logger = logging.getLogger(__name__)
 
 
-def get_client():
-    if not settings.OPENAI_API_KEY:
-        raise BusinessException(message='未获取到API_KEY')
-    return init_chat_model(
-        model = settings.MODEL,
-        api_key = settings.OPENAI_API_KEY,
-        base_url = settings.OPENAI_API_BASE,
-    )
+
 
 TOOLS = [
     {
@@ -200,7 +192,7 @@ def chat(db:Session,data:ChatRequest):
     except BusinessException:       #第一个 except 的作用是捕获业务异常，并将原来的异常原样重新抛出，保留原来的错误提示。
         raise
     except Exception as e:
-        raise BusinessException(message='大模型调用失败，请稍后重试') from e     #from e可以省略
+        raise BusinessException(message='大模型调用失败，请稍后重试') from e     #from e 用于 raise 语句，from e可以省略
 
 
 

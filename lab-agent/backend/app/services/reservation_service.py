@@ -9,6 +9,9 @@ from app.models.user import User
 from app.schemas.reservation import ReservationCreateRequest, ReservationResponse
 from app.schemas.user import PageResponse
 import asyncio
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 #业务逻辑无非就是写一堆if判断数据的合法性
@@ -143,7 +146,7 @@ def audit_reservation(
 
 def expire_pending_reservation():
     """批量取消过期预约"""
-    db = SessionLocal
+    db = SessionLocal()
     try:
         now = datetime.now()
         date = now.strftime('%Y-%m-%d')
@@ -162,7 +165,10 @@ def expire_pending_reservation():
 async def run_expire_scan():
     """扫描器"""
     while True:
-        expire_pending_reservation()
+        try:
+            await asyncio.to_thread(expire_pending_reservation)
+        except Exception:
+            logger.exception("自动取消过期预约任务执行失败")
         await asyncio.sleep(60)         #一分钟扫描一次
 
 

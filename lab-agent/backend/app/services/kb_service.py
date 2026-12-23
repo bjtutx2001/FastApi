@@ -14,12 +14,6 @@ CHROMA_DIR = BASE_DIR / 'data' / 'chroma'
 # 在 Python 中，变量名前加一个下划线 _，通常表示这是一个内部使用的变量，不建议外部直接访问或修改。
 _collections = None
 
-class LabEmbeddingFunction(ChromaLangchainEmbeddingFunction):
-    def embed_query(self, input: list[str]) -> list[list[float]]:
-        # Chroma 1.5.9 按批传入 input，LangChain 每次接收一个问题。
-        return [self.embedding_function.embed_query(text) for text in input]
-
-
 def get_collection() -> Collection:
     global _collections
     if _collections is not None:
@@ -48,6 +42,13 @@ def get_collection() -> Collection:
             col.add(ids=ids,documents=docs,metadatas=metas)
     _collections = col
     return col
+
+
+def warmup():
+    """启动时预热：把模型加载 + 首次检索的开销付在启动阶段，别落在第一个用户请求上"""
+    col = get_collection()
+    if col.count() > 0:
+        col.query(query_texts=["预热"], n_results=1)
 
 def search(query: str):
     """根据关键字检索向量库"""
